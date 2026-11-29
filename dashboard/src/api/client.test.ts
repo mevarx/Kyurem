@@ -18,6 +18,7 @@ describe("api client", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    setStoredToken("");
     window.localStorage.clear();
   });
 
@@ -95,13 +96,18 @@ describe("api client", () => {
     expect((error as ApiError).status).toBe(500);
   });
 
-  it("stores and clears the runtime token under the documented key", () => {
+  it("does not restore a persisted token", () => {
+    window.localStorage.setItem(TOKEN_KEY, "legacy-token");
+    expect(getStoredToken()).toBe("");
+    expect(window.localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it("keeps the runtime token in memory and clears it on disconnect", () => {
     setStoredToken("token-value");
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBe("token-value");
+    expect(window.localStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(getStoredToken()).toBe("token-value");
 
     setStoredToken("  ");
-    expect(window.localStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(getStoredToken()).toBe("");
   });
 

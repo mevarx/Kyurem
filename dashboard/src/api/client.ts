@@ -8,8 +8,8 @@
  *    `error.message` and the HTTP status code.
  */
 
-/** localStorage key holding the token typed into the Settings page. */
-export const API_TOKEN_STORAGE_KEY = "kyurem.apiToken";
+const LEGACY_TOKEN_STORAGE_KEY = "kyurem.apiToken";
+let runtimeToken = "";
 
 export interface ApiErrorPayload {
   error?: {
@@ -42,30 +42,20 @@ export function getApiBaseUrl(): string {
   return base.replace(/\/+$/, "");
 }
 
-/** Token stored by the Settings page, or an empty string. */
+/** Read the page-local token and discard any old persisted credential. */
 export function getStoredToken(): string {
   try {
-    return window.localStorage.getItem(API_TOKEN_STORAGE_KEY) ?? "";
+    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
   } catch {
-    return "";
+    // Storage may be unavailable; the active credential does not depend on it.
   }
+  return runtimeToken;
 }
 
-/** Persist (or clear) the token typed into the Settings page. */
+/** Set or clear the token for this page lifetime only. */
 export function setStoredToken(token: string): void {
-  try {
-    const trimmed = token.trim();
-    if (trimmed === "") {
-      window.localStorage.removeItem(API_TOKEN_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(API_TOKEN_STORAGE_KEY, trimmed);
-    }
-  } catch {
-    // Storage can be unavailable (private mode, disabled cookies); the token
-    // then simply lives for the lifetime of the page.
-  }
+  runtimeToken = token.trim();
 }
-
 
 /**
  * Build a full request URL from a path and optional query parameters.

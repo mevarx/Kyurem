@@ -256,8 +256,7 @@ export function Settings() {
             </button>
           </div>
           <p className="field-hint">
-            Stored in this browser only (localStorage). Leave empty when the gateway runs unauthenticated on
-            loopback.
+            Kept until you reload or close this page. Leave empty when the gateway runs unauthenticated on loopback.
           </p>
         </div>
         <div className="button-row">

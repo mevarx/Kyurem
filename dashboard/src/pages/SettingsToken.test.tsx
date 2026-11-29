@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { setStoredToken } from "../api/client";
 import { App } from "../App";
 import { ThemeProvider } from "../lib/ThemeProvider";
 
@@ -77,6 +78,8 @@ describe("settings API token", () => {
     );
   });
 
+  afterEach(() => setStoredToken(""));
+
   it("hides the token by default and toggles its visibility", async () => {
     renderSettings();
 
@@ -102,7 +105,7 @@ describe("settings API token", () => {
     );
   });
 
-  it("saves the typed token to localStorage", async () => {
+  it("uses the typed token on requests until cleared", async () => {
     renderSettings();
 
     const input = await screen.findByLabelText(/API token/i);
@@ -111,7 +114,14 @@ describe("settings API token", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Save token" }));
 
-    expect(window.localStorage.getItem(API_TOKEN_STORAGE_KEY)).toBe("sk-test-123");
+    expect(window.localStorage.getItem(API_TOKEN_STORAGE_KEY)).toBeNull();
     expect(await screen.findByText("Token saved.")).toBeInTheDocument();
+    const latestAuthorization = () => {
+      const init = vi.mocked(fetch).mock.lastCall?.[1];
+      return new Headers(init?.headers).get("Authorization");
+    };
+    await waitFor(() => expect(latestAuthorization()).toBe("Bearer sk-test-123"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear token" }));
+    await waitFor(() => expect(latestAuthorization()).toBeNull());
   });
 });
