@@ -248,6 +248,33 @@ describe("dashboard routes", () => {
     expect(await screen.findByText("trip-planner")).toBeInTheDocument();
   });
 
+  it("finds connector activity without inventing connectivity and filters by label", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = input.toString().split("?")[0];
+      if (path === "/api/v1/integrations") return Response.json({ items: [
+        { id: "claude-code", label: "Claude Code", configured: true, last_seen_at: "2024-05-01T11:57:00Z", last_outcome: "ok" },
+        { id: "codex", label: "Codex", configured: true, last_seen_at: null, last_outcome: null },
+        { id: "cursor", label: "Cursor", configured: false, last_seen_at: null, last_outcome: null },
+        { id: "devin", label: "Devin", configured: true, last_seen_at: "2024-05-01T11:57:00Z", last_outcome: "error" },
+      ] });
+      return Response.json(responseFor(path));
+    }));
+    renderAt("/integrations");
+    const heading = await screen.findByRole("heading", { level: 1 });
+    expect(heading).toHaveTextContent("Integrations");
+    expect(screen.getByRole("link", { name: "Integrations" })).toHaveAttribute("href", "/integrations");
+    expect(await screen.findByText("Last sync succeeded")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for first sync")).toBeInTheDocument();
+    expect(screen.getByText("Not configured")).toBeInTheDocument();
+    expect(screen.getByText("Last run reported an error")).toBeInTheDocument();
+    const search = screen.getByRole("searchbox", { name: "Search integrations" });
+    fireEvent.change(search, { target: { value: "codex" } });
+    expect(screen.getByText("Codex", { exact: true })).toBeVisible();
+    expect(screen.queryByText("Claude Code", { exact: true })).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "no match" } });
+    expect(screen.getByText("No integrations match your search")).toBeInTheDocument();
+  });
+
   it("renders the cost report", async () => {
     renderAt("/costs");
     expect(await screen.findByRole("heading", { name: /Cost per agent/i })).toBeInTheDocument();

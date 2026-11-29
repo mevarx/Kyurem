@@ -13,6 +13,7 @@ import type {
   DecisionKind,
   DecisionPage,
   Graph,
+  IntegrationsResponse,
   Overview,
   Policy,
   Settings,
@@ -123,6 +124,10 @@ export function useCosts(
 }
 
 /** Gateway status, versions, telemetry counters and storage driver. */
+export function useIntegrations(options: QueryOptions = {}): UseQueryResult<IntegrationsResponse, Error> {
+  return useApiQuery<IntegrationsResponse>(["integrations"], "/api/v1/integrations", undefined, options);
+}
+
 export function useSettings(options: QueryOptions = {}): UseQueryResult<Settings, Error> {
   return useApiQuery<Settings>(["settings"], "/api/v1/settings", undefined, options);
 }

@@ -3,7 +3,7 @@ info:
   title: Kyurem Management API
   version: "1.0.0"
   description: |
-    Read-only management API for the Kyurem A2A gateway (PRD §4.6, M3).
+    Management API for Kyurem. Read routes serve the dashboard; the opt-in integrations endpoint accepts bounded activity reports.
 
     The API is served on its own listener, separate from the A2A data path,
     and is authenticated with a bearer token. It reads the same spans the
@@ -27,7 +27,55 @@ tags:
   - name: costs
   - name: policy
   - name: settings
+  - name: integrations
 paths:
+  /api/v1/integrations:
+    get:
+      tags: [integrations]
+      summary: List connector presets and their latest reported activity
+      responses:
+        "200":
+          description: Latest activity for each preset since the gateway started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Integration" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/v1/integrations/{source}/events:
+    post:
+      tags: [integrations]
+      summary: Report the result of a run for an opted-in connector
+      security:
+        - integrationBearerAuth: []
+      parameters:
+        - name: source
+          in: path
+          required: true
+          schema: { $ref: "#/components/schemas/IntegrationSource" }
+      requestBody:
+        description: At most 1024 bytes. No prompts, arbitrary metadata, or credentials.
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, outcome]
+              properties:
+                version: { type: integer, const: 1 }
+                outcome: { type: string, enum: [ok, error] }
+      responses:
+        "204": { description: Latest activity recorded }
+        "400": { description: Invalid event body, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Unknown or disabled connector, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "413": { description: Event exceeds the request body limit, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "415": { description: Request content type is not application/json, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/overview:
     get:
       tags: [overview]
@@ -226,6 +274,10 @@ components:
       description: |
         `Authorization: Bearer <token>` with the token from
         `management.auth_token` (KYUREM_MANAGEMENT_AUTH_TOKEN).
+    integrationBearerAuth:
+      type: http
+      scheme: bearer
+      description: Source-specific write-only credential, distinct from the management bearer token.
   parameters:
     From:
       name: from
@@ -258,6 +310,18 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    IntegrationSource:
+      type: string
+      enum: [claude-code, codex, hermes, opencode, t3code, cursor, devin, antigravity, omp, pi]
+    Integration:
+      type: object
+      required: [id, label, configured, last_seen_at, last_outcome]
+      properties:
+        id: { $ref: "#/components/schemas/IntegrationSource" }
+        label: { type: string }
+        configured: { type: boolean }
+        last_seen_at: { type: [string, "null"], format: date-time }
+        last_outcome: { enum: [ok, error, null] }
     Error:
       type: object
       required: [error]

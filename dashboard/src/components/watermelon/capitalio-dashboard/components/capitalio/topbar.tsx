@@ -11,6 +11,7 @@ const TITLES: Record<string, { section: string; title: string }> = {
   '/graph': { section: 'Operate', title: 'Agent graph' },
   '/costs': { section: 'Manage', title: 'Costs' },
   '/agents': { section: 'Manage', title: 'Agents' },
+  '/integrations': { section: 'Manage', title: 'Integrations' },
   '/policy': { section: 'Manage', title: 'Policy & audit' },
   '/settings': { section: 'Manage', title: 'Settings' },
 }

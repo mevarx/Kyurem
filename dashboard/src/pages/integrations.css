@@ -1,0 +1,16 @@
+.integrations-card { border-radius: 10px; }
+.integrations-toolbar, .integration-row-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.integrations-toolbar { padding-bottom: 16px; }
+.integrations-toolbar h2 { margin: 0 0 4px; font-size: 18px; }
+.integrations-toolbar p { margin: 0; }
+.integrations-search { display: grid; gap: 4px; max-width: 100%; font-size: 13px; }
+.integrations-search input { min-width: 0; width: min(240px, 100%); min-height: 40px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
+.integration-list { margin: 0; padding: 0; list-style: none; }
+.integration-row { border-top: 1px solid var(--border); padding: 16px 0; }
+.integration-row:last-child { padding-bottom: 0; }
+.integration-row-head h3 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.integration-setup { margin-top: 8px; font-size: 13px; }
+.integration-setup summary { width: fit-content; min-height: 28px; color: var(--accent-ink); cursor: pointer; }
+.integration-setup p { margin: 8px 0; overflow-wrap: anywhere; }
+.integration-command { display: block; padding: 8px 12px; margin: 8px 0; border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; }
+.integration-setup [role="status"] { margin-inline-start: 8px; }

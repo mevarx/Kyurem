@@ -22,6 +22,8 @@ export type CostReport = paths["/api/v1/costs"]["get"]["responses"]["200"]["cont
 export type Policy = paths["/api/v1/policy"]["get"]["responses"]["200"]["content"]["application/json"];
 export type DecisionPage = paths["/api/v1/decisions"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Settings = paths["/api/v1/settings"]["get"]["responses"]["200"]["content"]["application/json"];
+export type IntegrationsResponse = paths["/api/v1/integrations"]["get"]["responses"]["200"]["content"]["application/json"];
+export type Integration = Schemas["Integration"];
 export type ApiErrorBody = components["schemas"]["Error"];
 
 /* ------------------------------------------------------------------ */

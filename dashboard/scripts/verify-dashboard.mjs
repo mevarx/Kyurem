@@ -1,4 +1,4 @@
-// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|live|down|auth
+// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|integrations|live|down|auth
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -32,11 +32,19 @@ const taskDetail = {
     buckets: [{ key: 'echo', cost_usd: 0.1, input_tokens: 10, output_tokens: 20, spans: 1, unknown_spans: 0 }] },
   events: [{ span_id: 'span-0', time: now, name: 'fixture.error', attributes: { level: 'error', source: 'fixture' } }],
 };
+let integrationsUnauthorized = false;
 let errorsFail = false, metadataFail = false, errorsDelay = false, shrink = false, releaseErrors;
-if (['fixtures', 'clicks', 'diagnosis'].includes(mode)) await page.route('**/api/v1/**', async route => {
+if (['fixtures', 'clicks', 'diagnosis', 'integrations'].includes(mode)) await page.route('**/api/v1/**', async route => {
   const u = new URL(route.request().url()), endpoint = u.pathname.split('/').pop();
   const json = body => route.fulfill({ json: body });
   const fail = message => route.fulfill({ status: 500, json: { error: { code: 'fixture_failure', message } } });
+  if (endpoint === 'integrations') return integrationsUnauthorized
+    ? route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: 'missing bearer token' } } })
+    : json({ items: [
+        { id: 'claude-code', label: 'Claude Code', configured: true, last_seen_at: now, last_outcome: 'ok' },
+        { id: 'codex', label: 'Codex', configured: true, last_seen_at: null, last_outcome: null },
+        { id: 'cursor', label: 'Cursor', configured: false, last_seen_at: null, last_outcome: null },
+      ] });
   if (endpoint === 'agents') return metadataFail ? fail('fixture registry unavailable') : json({ items: agents });
   if (u.pathname.startsWith('/api/v1/tasks/') && endpoint !== 'tasks') return json(taskDetail);
   if (endpoint === 'graph') return json({ nodes: agents.map(a => ({ ...a, calls: 12, p50_ms: 10 })),
@@ -85,6 +93,29 @@ async function fits(label) {
 }
 const selectEcho = () => page.locator('.react-flow__node[data-id="echo"]').click();
 try {
+  if (mode === 'integrations') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await goto('/integrations');
+      await visible('Last sync succeeded');
+      const search = page.getByRole('searchbox', { name: 'Search integrations' });
+      await search.fill('codex');
+      await visible('Waiting for first sync');
+      assert.equal(await page.getByRole('heading', { name: 'Claude Code' }).count(), 0);
+      await page.getByText('Manual setup for Codex').click();
+      await page.getByRole('button', { name: 'Copy command for Codex' }).click();
+      await visible('Command copied.');
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()),
+        'kyurem sync --source codex --url http://127.0.0.1:8082 --outcome ok');
+      await fits(`integrations setup ${width}px`);
+    }
+    integrationsUnauthorized = true;
+    await goto('/integrations');
+    await page.getByRole('link', { name: /Settings · API/ }).first().click();
+    await page.locator('#api-token').waitFor();
+    console.log('PASS integrations: authentication failure links to Settings');
+  }
   if (mode === 'diagnosis') {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await goto('/');
@@ -189,7 +220,7 @@ try {
     // Exercise the actual interactive paths in each page, not just direct URL rendering.
     const destinations = [
       ['Overview', '/'], ['Tasks', '/tasks'], ['Agent graph', '/graph'], ['Costs', '/costs'],
-      ['Agents', '/agents'], ['Policy & audit', '/policy'], ['Settings', '/settings'],
+      ['Agents', '/agents'], ['Integrations', '/integrations'], ['Policy & audit', '/policy'], ['Settings', '/settings'],
     ];
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const [label, path] of destinations) {

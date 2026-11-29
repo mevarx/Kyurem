@@ -6,6 +6,7 @@ import {
   Coins,
   LayoutDashboard,
   ListTodo,
+  Plug,
   Settings as SettingsIcon,
   ShieldCheck,
   Workflow,
@@ -59,6 +60,7 @@ const manageSection: NavSection = {
   items: [
     { name: 'Costs', href: '/costs', icon: Coins },
     { name: 'Agents', href: '/agents', icon: Bot },
+    { name: 'Integrations', href: '/integrations', icon: Plug },
     { name: 'Policy & audit', href: '/policy', icon: ShieldCheck },
     { name: 'Settings', href: '/settings', icon: SettingsIcon },
   ],

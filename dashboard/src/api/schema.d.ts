@@ -4,6 +4,128 @@
  */
 
 export interface paths {
+    "/api/v1/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List connector presets and their latest reported activity */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Latest activity for each preset since the gateway started */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Integration"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/{source}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report the result of a run for an opted-in connector */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    source: components["schemas"]["IntegrationSource"];
+                };
+                cookie?: never;
+            };
+            /** @description At most 1024 bytes. No prompts, arbitrary metadata, or credentials. */
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        version: 1;
+                        /** @enum {string} */
+                        outcome: "ok" | "error";
+                    };
+                };
+            };
+            responses: {
+                /** @description Latest activity recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid event body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Unknown or disabled connector */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Event exceeds the request body limit */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Request content type is not application/json */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/overview": {
         parameters: {
             query?: never;
@@ -500,6 +622,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        IntegrationSource: "claude-code" | "codex" | "hermes" | "opencode" | "t3code" | "cursor" | "devin" | "antigravity" | "omp" | "pi";
+        Integration: {
+            id: components["schemas"]["IntegrationSource"];
+            label: string;
+            configured: boolean;
+            /** Format: date-time */
+            last_seen_at: string | null;
+            /** @enum {unknown} */
+            last_outcome: "ok" | "error" | null;
+        };
         Error: {
             error: {
                 code: string;
