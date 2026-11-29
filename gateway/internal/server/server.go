@@ -460,6 +460,10 @@ func (s *Server) Start(ctx context.Context) error {
 		s.logger.Info("telemetry export disabled; W3C trace context is still propagated")
 	}
 
+	return s.runListeners(ctx, a2aLn, adminLn, mgmtLn)
+}
+
+func (s *Server) runListeners(ctx context.Context, a2aLn, adminLn, mgmtLn net.Listener) error {
 	var serveWG sync.WaitGroup
 	serveWG.Add(2)
 	go func() {
