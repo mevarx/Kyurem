@@ -9,7 +9,7 @@ COMPOSE := docker compose -f deploy/compose/docker-compose.yml
 
 .PHONY: help build build-demo test test-demo python-install test-python a2a-conformance vet fmt run-demo demo-m2 demo-m3 demo-m6 demo-m6-check \
         validate compose-up compose-down dashboard-install dashboard-check \
-        dashboard-build clean
+        dashboard-build sync-check clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -77,6 +77,9 @@ dashboard-install: ## Install the dashboard dependencies
 
 dashboard-check: ## Typecheck, lint and test the dashboard
 	cd $(DASH) && npm run gen:api && npm run typecheck && npm run lint && npm test
+
+sync-check: ## Verify all ten connector presets through a real gateway process
+	$(GO) test -count=1 -v $(GATEWAY)/cmd/kyurem -run '^TestSyncProcessAllPresets$$'
 
 dashboard-build: ## Build the dashboard for production
 	cd $(DASH) && npm run build

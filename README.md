@@ -95,6 +95,10 @@ go run ./gateway/cmd/kyurem validate --config config/kyurem.example.yaml
 
 References: [`config/kyurem.example.yaml`](config/kyurem.example.yaml), [`config/kyurem.compose.yaml`](config/kyurem.compose.yaml), [`docs/configuration.md`](docs/configuration.md), [`api/openapi.yaml`](api/openapi.yaml).
 
+## Agent activity sync
+
+The source checkout includes ten opt-in presets for reporting the last success or failure of a coding tool. These use the same manual CLI sender, not native vendor connections, and do not capture prompts or transcripts. See [agent activity integrations](docs/integrations.md) for setup and the support matrix.
+
 ## Behavior notes
 
 **Trust and policy.** Signer-provided key URLs are never fetched. Skill filters are warn-only: A2A requests carry no authoritative skill selection, so enforce-mode skill rules are rejected at validation. The management API exposes the configured rules and caller-to-callee matrix at `/api/v1/policy`, and recent trust, policy and authentication decisions at `/api/v1/decisions`.
