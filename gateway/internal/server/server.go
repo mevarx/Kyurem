@@ -465,38 +465,33 @@ func (s *Server) Start(ctx context.Context) error {
 
 func (s *Server) runListeners(ctx context.Context, a2aLn, adminLn, mgmtLn net.Listener) error {
 	var serveWG sync.WaitGroup
-	serveWG.Add(2)
-	go func() {
-		defer serveWG.Done()
-		serveErr := s.a2aSrv.Serve(a2aLn)
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			s.logger.Error("a2a listener terminated", "err", serveErr)
-			s.healthy.Store(false)
-		}
-	}()
-	go func() {
-		defer serveWG.Done()
-		serveErr := s.adminSrv.Serve(adminLn)
-		if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-			s.logger.Error("admin listener terminated", "err", serveErr)
-		}
-	}()
-	if mgmtLn != nil {
+	failed := make(chan error, 1)
+	start := func(name string, srv *http.Server, ln net.Listener) {
 		serveWG.Add(1)
 		go func() {
 			defer serveWG.Done()
-			serveErr := s.mgmtSrv.Serve(mgmtLn)
-			if serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
-				s.logger.Error("management listener terminated", "err", serveErr)
+			if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				s.logger.Error("listener terminated", "listener", name, "err", err)
+				select {
+				case failed <- fmt.Errorf("%s listener: %w", name, err):
+				default:
+				}
 			}
 		}()
 	}
-
 	s.healthy.Store(true)
 	s.ready.Store(true)
-	defer s.ready.Store(false)
+	start("a2a", s.a2aSrv, a2aLn)
+	start("admin", s.adminSrv, adminLn)
+	if mgmtLn != nil {
+		start("management", s.mgmtSrv, mgmtLn)
+	}
 
-	<-ctx.Done() // signal received (caller wires signal.NotifyContext)
+	var serveErr error
+	select {
+	case <-ctx.Done():
+	case serveErr = <-failed:
+	}
 	s.logger.Info("shutdown: draining connections")
 	s.ready.Store(false)
 	s.healthy.Store(false)
@@ -528,8 +523,15 @@ func (s *Server) runListeners(ctx context.Context, a2aLn, adminLn, mgmtLn net.Li
 	// against closed listeners only when clients disconnect. Their owner is
 	// the process, so nothing leaks beyond process exit.
 	serveWG.Wait()
+	// Preserve a failure even if the stop signal won the select.
+	if serveErr == nil {
+		select {
+		case serveErr = <-failed:
+		default:
+		}
+	}
 	s.logger.Info("shutdown complete")
-	return nil
+	return serveErr
 }
 
 // shutdownTelemetry drains queued spans. The deadline is independent from

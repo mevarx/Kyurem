@@ -8,6 +8,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -756,5 +757,53 @@ func TestShutdownStopsCardRefresher(t *testing.T) {
 	time.Sleep(1500 * time.Millisecond) // > leaked-loop refresh interval (0.5-0.75s)
 	if after := up.cardGets.Load(); after != before {
 		t.Errorf("card fetches ran after shutdown: %d -> %d; refresher leaked", before, after)
+	}
+}
+
+// failAcceptListener simulates a permanent failure of an already-bound listener.
+type failAcceptListener struct {
+	net.Listener
+	err error
+}
+
+func (l failAcceptListener) Accept() (net.Conn, error) { return nil, l.err }
+
+func TestListenerFailureDrainsPeers(t *testing.T) {
+	for failed, name := range []string{"a2a", "admin", "management"} {
+		t.Run(name, func(t *testing.T) {
+			var listeners [3]net.Listener
+			var addresses [3]string
+			for i := range listeners {
+				ln, err := net.Listen("tcp", "127.0.0.1:0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer ln.Close()
+				listeners[i] = ln
+				addresses[i] = ln.Addr().String()
+			}
+			fault := errors.New("listener failed")
+			listeners[failed] = failAcceptListener{Listener: listeners[failed], err: fault}
+			s := &Server{
+				cfg:    &config.Config{Limits: config.Limits{ShutdownGrace: config.Duration(testDrainGrace)}},
+				logger: newCaptureLog().logger(),
+				a2aSrv: new(http.Server), adminSrv: new(http.Server), mgmtSrv: new(http.Server),
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			err := s.runListeners(ctx, listeners[0], listeners[1], listeners[2])
+			if !errors.Is(err, fault) || !strings.Contains(err.Error(), name) {
+				t.Fatalf("want %s listener failure, got %v", name, err)
+			}
+			if ctx.Err() != nil || s.ready.Load() || s.healthy.Load() {
+				t.Fatal("unexpected cancellation or listener still marked healthy/ready")
+			}
+			for _, addr := range addresses {
+				if conn, err := net.DialTimeout("tcp", addr, 250*time.Millisecond); err == nil {
+					_ = conn.Close()
+					t.Errorf("listener still accepts connections at %s", addr)
+				}
+			}
+		})
 	}
 }
