@@ -11,7 +11,10 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
+
+	connector "github.com/kyurem-project/kyurem/gateway/internal/integrations"
 )
 
 // routeSegmentRe guards names/aliases used as URL path segments. Route
@@ -163,6 +166,9 @@ func Validate(cfg *Config) error {
 
 	errs = append(errs, validateTelemetry(cfg.Telemetry)...)
 	errs = append(errs, validateManagement(cfg.Management, cfg.Listeners.Mgmt.Addr)...)
+	if _, err := cfg.IntegrationAuth(); err != nil {
+		errs = append(errs, err)
+	}
 	errs = append(errs, validatePricing(cfg.Pricing)...)
 
 	switch cfg.Logging.Level {
@@ -303,6 +309,84 @@ func validateManagement(m Management, mgmtAddr string) []error {
 	}
 	return errs
 }
+
+// IntegrationAuth validates and resolves opt-in connector credentials as
+// fixed-size hashes. The write route requires authenticated management even
+// on loopback; producer credentials must be distinct from other roles.
+func (c *Config) IntegrationAuth() (map[string][sha256.Size]byte, error) {
+	var errs []error
+	i, m, callers := c.Integrations, c.Management, c.Callers
+	if len(i.Tokens) == 0 {
+		return nil, nil
+	}
+	out := make(map[string][sha256.Size]byte, len(i.Tokens))
+	if !m.Enabled {
+		errs = append(errs, errors.New("integrations.tokens: write endpoint requires management.enabled: true"))
+	}
+	if strings.TrimSpace(m.AuthToken) == "" {
+		errs = append(errs, errors.New("integrations.tokens: write endpoint requires management.auth_token (even on loopback)"))
+	}
+
+	// Reserved credentials can authenticate other routes; a producer token
+	// must never double as a management or caller credential.
+	reserved := map[[sha256.Size]byte]string{}
+	if m.AuthToken != "" {
+		reserved[sha256.Sum256([]byte(m.AuthToken))] = "management.auth_token"
+	}
+	for idx, tok := range callers.BearerTokens {
+		value, err := tok.ResolveToken()
+		if err != nil || value == "" {
+			continue // validateCallers already reports the broken entry
+		}
+		reserved[sha256.Sum256([]byte(value))] = fmt.Sprintf("callers.bearer_tokens[%d]", idx)
+	}
+
+	seen := map[[sha256.Size]byte]string{}
+	ids := make([]string, 0, len(i.Tokens))
+	for id := range i.Tokens {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		label := fmt.Sprintf("integrations.tokens[%q]", id)
+		envName := i.Tokens[id]
+		if !connector.Known(id) {
+			errs = append(errs, fmt.Errorf("%s: unknown source; use a built-in preset id", label))
+			continue
+		}
+		if !integrationEnvNameRe.MatchString(envName) {
+			errs = append(errs, fmt.Errorf("%s: %q is not a valid environment variable name", label, envName))
+			continue
+		}
+		value, ok := os.LookupEnv(envName)
+		if !ok || strings.TrimSpace(value) == "" {
+			errs = append(errs, fmt.Errorf("%s: must resolve to a non-empty value (environment variable %s is empty or unset)", label, envName))
+			continue
+		}
+		if strings.TrimSpace(value) != value {
+			errs = append(errs, fmt.Errorf("%s: token must contain no surrounding whitespace", label))
+			continue
+		}
+		hash := sha256.Sum256([]byte(value))
+		if prev, dup := seen[hash]; dup {
+			errs = append(errs, fmt.Errorf("%s: token duplicates integrations.tokens[%q]", label, prev))
+			continue
+		}
+		seen[hash] = id
+		if owner, dup := reserved[hash]; dup {
+			errs = append(errs, fmt.Errorf("%s: token must be distinct from %s", label, owner))
+		}
+		out[id] = hash
+	}
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return out, nil
+}
+
+// integrationEnvNameRe constrains config values to portable environment
+// variable names; anything else could not be resolved consistently.
+var integrationEnvNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // validateTLS checks the A2A listener's TLS settings. A half-configured
 // listener is rejected instead of silently serving plaintext.

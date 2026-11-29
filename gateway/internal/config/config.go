@@ -373,7 +373,7 @@ func (t Telemetry) EffectiveSampleRatio() float64 {
 type Management struct {
 	// Enabled serves the management API. When false the listener is not
 	// started and /api/v1 answers nothing.
-	Enabled bool `yaml:"enabled" env:"ENABLED" default:"true"`
+	Enabled bool `yaml:"enabled" env:"ENABLED"`
 	// AuthToken is the bearer token the API requires ("Authorization:
 	// Bearer <token>"). Empty means the API is open, which is only
 	// acceptable on a loopback listener: validation rejects an open API
@@ -421,12 +421,20 @@ type Price struct {
 	OutputPer1KUSD float64 `yaml:"output_per_1k_usd"`
 }
 
+// Integrations configures opt-in connector activity sync. Each catalog
+// source maps to the name of an environment variable holding its write-only
+// producer credential; no secret is ever serialized in the config file.
+type Integrations struct {
+	Tokens map[string]string `yaml:"tokens"`
+}
+
 // Config is the root configuration document.
 type Config struct {
 	Listeners       Listeners       `yaml:"listeners" env:"LISTENERS"`
 	Logging         LogConfig       `yaml:"logging" env:"LOGGING"`
 	Telemetry       Telemetry       `yaml:"telemetry" env:"TELEMETRY"`
 	Management      Management      `yaml:"management" env:"MANAGEMENT"`
+	Integrations    Integrations    `yaml:"integrations"`
 	CardCache       CardCache       `yaml:"card_cache" env:"CARD_CACHE"`
 	Limits          Limits          `yaml:"limits" env:"LIMITS"`
 	FailureHandling FailureHandling `yaml:"failure_handling" env:"FAILURE_HANDLING"`
@@ -453,7 +461,9 @@ func Load(path string) (*Config, error) {
 // document on its own: defaults fill in what is missing and validation
 // still applies (at minimum listeners and one agent are required).
 func LoadBytes(raw []byte) (*Config, error) {
-	cfg := &Config{}
+	// Seed the boolean default before decoding. Applying it to the zero value
+	// afterward would re-enable management when YAML explicitly sets false.
+	cfg := &Config{Management: Management{Enabled: true}}
 	if len(raw) > 0 {
 		dec := yaml.NewDecoder(strings.NewReader(string(raw)))
 		dec.KnownFields(true) // reject unknown keys: catches typos early

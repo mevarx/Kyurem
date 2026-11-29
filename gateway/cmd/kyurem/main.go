@@ -1,7 +1,8 @@
-// Command kyurem is the Kyurem gateway entrypoint with three subcommands:
+// Command kyurem is the Kyurem gateway entrypoint with four subcommands:
 //
 //	serve      run the gateway (default)
 //	validate   load and validate a config file without starting
+//	sync       send one opt-in connector activity event
 //	version    print version and compatibility information
 package main
 
@@ -31,6 +32,8 @@ func main() {
 		os.Exit(runServe(os.Args[2:]))
 	case "validate":
 		os.Exit(runValidate(os.Args[2:]))
+	case "sync":
+		os.Exit(runSync(os.Args[2:]))
 	case "version":
 		os.Exit(runVersion(os.Args[2:]))
 	case "help", "-h", "--help":
@@ -48,6 +51,8 @@ func usage(w *os.File) {
 Usage:
   kyurem serve      --config <path>     start the gateway
   kyurem validate   --config <path>     validate a config file without starting
+  kyurem sync       --source <id> --url <origin> --outcome <ok|error>
+                                       send one connector activity event
   kyurem version                        print version information
 
 `)

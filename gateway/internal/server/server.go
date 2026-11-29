@@ -6,6 +6,7 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -26,6 +27,7 @@ import (
 	"github.com/kyurem-project/kyurem/gateway/internal/authn"
 	"github.com/kyurem-project/kyurem/gateway/internal/config"
 	"github.com/kyurem-project/kyurem/gateway/internal/cost"
+	"github.com/kyurem-project/kyurem/gateway/internal/integrations"
 	"github.com/kyurem-project/kyurem/gateway/internal/metrics"
 	"github.com/kyurem-project/kyurem/gateway/internal/mgmtapi"
 	"github.com/kyurem-project/kyurem/gateway/internal/policy"
@@ -55,6 +57,11 @@ type Server struct {
 	audit  *policy.AuditLog
 	a2aTLS *tls.Config
 
+	// Connector activity is process-local; writes are enabled only when the
+	// management API is authenticated and producer credentials resolve.
+	integrationActivity *integrations.Activity
+	integrationTokens   map[string][sha256.Size]byte
+
 	a2aSrv   *http.Server
 	adminSrv *http.Server
 	mgmtSrv  *http.Server
@@ -68,6 +75,15 @@ type Server struct {
 // (for example an unusable exporter configuration), so callers must handle
 // the error instead of serving without the promised tracing.
 func New(cfg *config.Config, logger *slog.Logger) (*Server, error) {
+	// Resolve connector credentials before starting any runtime resources.
+	integrationTokens, err := cfg.IntegrationAuth()
+	if err != nil {
+		return nil, fmt.Errorf("integrations: %w", err)
+	}
+	integrationIDs := make([]string, 0, len(integrationTokens))
+	for id := range integrationTokens {
+		integrationIDs = append(integrationIDs, id)
+	}
 	mtr := metrics.New()
 
 	// The span store feeds the management API. The in-process driver also
@@ -141,6 +157,10 @@ func New(cfg *config.Config, logger *slog.Logger) (*Server, error) {
 		pol:     pol,
 		audit:   audit,
 		a2aTLS:  tlsCfg,
+
+		integrationActivity: integrations.NewActivity(integrationIDs),
+		integrationTokens:   integrationTokens,
+
 		started: time.Now(),
 	}
 	s.a2aSrv = &http.Server{
@@ -358,19 +378,21 @@ func (s *Server) adminHandler() http.Handler {
 // data path stays transparent, the API is authenticated and versioned.
 func (s *Server) mgmtHandler() http.Handler {
 	return mgmtapi.New(mgmtapi.Deps{
-		Queries:         s.queries,
-		Registry:        s.reg,
-		Cards:           s.cache,
-		Metrics:         s.mtr,
-		Telemetry:       s.tel,
-		Policy:          s.pol,
-		Audit:           s.audit,
-		Trust:           s.trust,
-		StorageDriver:   s.cfg.Management.Storage.Driver,
-		StorageDatabase: s.cfg.Management.Storage.ClickHouse.Database,
-		AuthToken:       s.cfg.Management.AuthToken,
-		Logger:          s.logger,
-		Uptime:          s.started,
+		Queries:           s.queries,
+		Registry:          s.reg,
+		Cards:             s.cache,
+		Metrics:           s.mtr,
+		Telemetry:         s.tel,
+		Policy:            s.pol,
+		Audit:             s.audit,
+		Trust:             s.trust,
+		StorageDriver:     s.cfg.Management.Storage.Driver,
+		StorageDatabase:   s.cfg.Management.Storage.ClickHouse.Database,
+		AuthToken:         s.cfg.Management.AuthToken,
+		Integrations:      s.integrationActivity,
+		IntegrationTokens: s.integrationTokens,
+		Logger:            s.logger,
+		Uptime:            s.started,
 	})
 }
 

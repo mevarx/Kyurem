@@ -30,17 +30,27 @@ func (s *server) authorized(r *http.Request) bool {
 	if s.deps.AuthToken == "" {
 		return true
 	}
-	header := r.Header.Get("Authorization")
-	if header == "" {
-		return false
-	}
-	scheme, token, ok := strings.Cut(header, " ")
-	if !ok || !strings.EqualFold(strings.TrimSpace(scheme), bearerScheme) {
-		return false
-	}
-	token = strings.TrimSpace(token)
-	if token == "" {
+	token, ok := bearerToken(r)
+	if !ok {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(token), []byte(s.deps.AuthToken)) == 1
+}
+
+// bearerToken extracts the RFC 7235 bearer credential. The scheme is
+// case-insensitive, as the RFC requires.
+func bearerToken(r *http.Request) (string, bool) {
+	header := r.Header.Get("Authorization")
+	if header == "" {
+		return "", false
+	}
+	scheme, token, ok := strings.Cut(header, " ")
+	if !ok || !strings.EqualFold(strings.TrimSpace(scheme), bearerScheme) {
+		return "", false
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return "", false
+	}
+	return token, true
 }

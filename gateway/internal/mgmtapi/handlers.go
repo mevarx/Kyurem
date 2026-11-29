@@ -13,6 +13,7 @@
 package mgmtapi
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -21,6 +22,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/kyurem-project/kyurem/gateway/internal/integrations"
 	"github.com/kyurem-project/kyurem/gateway/internal/metrics"
 	"github.com/kyurem-project/kyurem/gateway/internal/policy"
 	"github.com/kyurem-project/kyurem/gateway/internal/registry"
@@ -56,7 +58,14 @@ type Deps struct {
 	// AuthToken is the bearer token required by the API. When empty the
 	// API is unauthenticated (only acceptable on a loopback listener).
 	AuthToken string
-	Logger    *slog.Logger
+	// Integrations is the process-local connector activity snapshot. When
+	// nil the API still lists the catalog with no configured sources.
+	Integrations *integrations.Activity
+	// IntegrationTokens maps each configured source to the SHA-256 of its
+	// producer credential. Raw credentials never reach this package.
+	// Writes are disabled when the map is empty.
+	IntegrationTokens map[string][sha256.Size]byte
+	Logger            *slog.Logger
 	// Now is the clock (tests inject a fixed one). Defaults to time.Now.
 	Now func() time.Time
 	// Uptime is the process start time used for the uptime_seconds field.
@@ -81,6 +90,9 @@ func New(deps Deps) http.Handler {
 		deps.Now = time.Now
 	}
 	s := &server{deps: deps}
+	if s.deps.Integrations == nil {
+		s.deps.Integrations = integrations.NewActivity(nil)
+	}
 	if deps.AuthToken == "" {
 		deps.Logger.Warn("management API is unauthenticated: set management.auth_token before exposing it beyond loopback")
 	}
@@ -95,6 +107,13 @@ func New(deps Deps) http.Handler {
 	mux.Handle("GET /api/v1/policy", s.safe(s.authed(http.HandlerFunc(s.handlePolicy))))
 	mux.Handle("GET /api/v1/decisions", s.safe(s.authed(http.HandlerFunc(s.handleDecisions))))
 	mux.Handle("GET /api/v1/settings", s.safe(s.authed(http.HandlerFunc(s.handleSettings))))
+	// Connector activity: the list uses management auth; the write route
+	// has its own per-source credential and is only mounted when writes are
+	// enabled (management authenticated and at least one producer token).
+	mux.Handle("GET /api/v1/integrations", s.safe(s.authed(http.HandlerFunc(s.handleIntegrationsList))))
+	if len(s.deps.IntegrationTokens) > 0 && s.deps.AuthToken != "" {
+		mux.Handle("POST /api/v1/integrations/{source}/events", s.safe(http.HandlerFunc(s.handleIntegrationWrite)))
+	}
 	// Probes are unauthenticated: orchestrators cannot hold a token.
 	mux.Handle("GET /healthz", s.safe(http.HandlerFunc(s.handleHealthz)))
 	mux.Handle("GET /readyz", s.safe(http.HandlerFunc(s.handleReadyz)))
