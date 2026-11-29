@@ -60,7 +60,7 @@ The gateway is stateless and streams request and response bodies. Telemetry expo
 
 ## Quick start
 
-**Requirements:** Go 1.26+. The Python agents and failover walkthrough also need Python 3.11+ with [`uv`](https://docs.astral.sh/uv/) and Node 22. Docker is required only for the telemetry stack.
+**Requirements:** Go 1.26.11 or newer. The Python agents and failover walkthrough also need Python 3.11+ with [`uv`](https://docs.astral.sh/uv/) and Node 22. Docker is required only for the telemetry stack.
 
 ```sh
 make build build-demo

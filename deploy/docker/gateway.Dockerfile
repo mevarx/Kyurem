@@ -6,7 +6,7 @@
 # The build stage deliberately copies only the gateway module: the image does
 # not need the demo workspace or the root go.work file.
 
-FROM golang:1.26-alpine AS build
+FROM golang:1.26.11-alpine AS build
 WORKDIR /src
 
 COPY gateway/go.mod gateway/go.sum ./
