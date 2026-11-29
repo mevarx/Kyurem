@@ -2,7 +2,7 @@
 
 import { XIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Tabs, TabsList, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -74,7 +74,7 @@ export function LatencyHistogram({
 }: LatencyHistogramProps) {
   const reduce = useReducedMotion();
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(440);
+  const [width, setWidth] = useState(1);
   const [hover, setHover] = useState<number | null>(null);
   const [range, setRange] = useState<[number, number] | null>(() =>
     defaultRange ? [Math.floor(defaultRange[0] / binSize), Math.ceil(defaultRange[1] / binSize) - 1] : null,
@@ -84,10 +84,12 @@ export function LatencyHistogram({
   const [scale, setScale] = useState<HistogramScale>(defaultScale);
   const num = useMemo(() => new Intl.NumberFormat(locale), [locale]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(240, entry.contentRect.width)));
+    const resize = (next: number) => setWidth(Math.max(1, Math.floor(next)));
+    resize(el.clientWidth);
+    const ro = new ResizeObserver(([entry]) => resize(entry.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -95,10 +97,12 @@ export function LatencyHistogram({
   const n = bins.length;
   const total = bins.reduce((a, b) => a + b, 0);
   const peak = Math.max(...bins, 1);
-  const pitch = width / n;
+  const pitch = width / Math.max(1, n);
   const barW = Math.max(1, pitch - 2);
   const plotH = H - TOP - BOTTOM;
-  const xOf = (ms: number) => (ms / (n * binSize)) * width;
+  const maxMs = n * binSize;
+  const xOf = (ms: number) => (ms / (maxMs || 1)) * width;
+  const isPlotted = (value: number) => n > 0 && value >= 0 && value <= maxMs;
   const ms = (v: number) => (v >= 1000 ? `${Number((v / 1000).toFixed(2))}s` : `${Math.round(v)}ms`);
 
   const baseMarks = useMemo(() => {
@@ -145,7 +149,7 @@ export function LatencyHistogram({
   };
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || n === 0) return;
     const i = binAt(e.clientX);
     const target = (e.target as Element).closest("[data-handle]")?.getAttribute("data-handle");
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -160,6 +164,7 @@ export function LatencyHistogram({
   }
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (n === 0) return;
     const i = binAt(e.clientX);
     setHover(i);
     const d = drag.current;
@@ -184,7 +189,8 @@ export function LatencyHistogram({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const cur = hover ?? Math.round(marks[0]?.value / binSize) ?? 0;
+    if (n === 0) return;
+    const cur = hover ?? Math.min(n - 1, Math.round((marks[0]?.value ?? 0) / binSize));
     if (e.key === "Escape") {
       commit(null);
       return;
@@ -209,8 +215,8 @@ export function LatencyHistogram({
       ? [10, 100, 1000, 10000, 100000]
       : Array.from({ length: Math.floor(peak / gridStep) }, (_, k) => (k + 1) * gridStep)
   ).filter((g) => g < peak * 0.96);
-  const tickStep = width < 380 ? 500 : 250;
-  const ticks = Array.from({ length: Math.floor((n * binSize) / tickStep) + 1 }, (_, i) => i * tickStep);
+  const tickStep = Math.max(width < 380 ? 500 : 250, Math.ceil(maxMs / 5));
+  const ticks = Array.from({ length: Math.floor(maxMs / tickStep) + 1 }, (_, i) => i * tickStep);
   const markRows = marks.map((m, i) => {
     const prev = marks[i - 1];
     return prev && xOf(m.value) - xOf(prev.value) < 78 ? 1 : 0;
@@ -348,6 +354,7 @@ export function LatencyHistogram({
           ) : null}
 
           {marks.map((m, i) => {
+            if (!isPlotted(m.value)) return null;
             const x = xOf(m.value);
             return (
               <line
@@ -367,7 +374,7 @@ export function LatencyHistogram({
             <text
               className="fill-muted-foreground text-[10px] tabular-nums"
               key={t}
-              textAnchor={k === 0 ? "start" : t === n * binSize ? "end" : "middle"}
+              textAnchor={k === 0 ? "start" : t === maxMs ? "end" : "middle"}
               x={xOf(t)}
               y={H - 4}
             >
@@ -376,7 +383,7 @@ export function LatencyHistogram({
           ))}
         </svg>
 
-        {marks.map((m, i) => (
+        {marks.map((m, i) => isPlotted(m.value) ? (
           <span
             className={cn(
               "pointer-events-none absolute -translate-x-1/2 rounded-full px-1.5 font-medium text-[10px] tabular-nums leading-4",
@@ -387,7 +394,7 @@ export function LatencyHistogram({
           >
             p{Math.round(m.p * 100)}
           </span>
-        ))}
+        ) : null)}
 
         <AnimatePresence>
           {tipBin !== null ? (

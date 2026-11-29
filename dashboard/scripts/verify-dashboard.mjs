@@ -1,4 +1,4 @@
-// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|live|down|auth
+// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|live|down|auth
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -33,7 +33,7 @@ const taskDetail = {
   events: [{ span_id: 'span-0', time: now, name: 'fixture.error', attributes: { level: 'error', source: 'fixture' } }],
 };
 let errorsFail = false, metadataFail = false, errorsDelay = false, shrink = false, releaseErrors;
-if (['fixtures', 'clicks'].includes(mode)) await page.route('**/api/v1/**', async route => {
+if (['fixtures', 'clicks', 'diagnosis'].includes(mode)) await page.route('**/api/v1/**', async route => {
   const u = new URL(route.request().url()), endpoint = u.pathname.split('/').pop();
   const json = body => route.fulfill({ json: body });
   const fail = message => route.fulfill({ status: 500, json: { error: { code: 'fixture_failure', message } } });
@@ -85,6 +85,40 @@ async function fits(label) {
 }
 const selectEcho = () => page.locator('.react-flow__node[data-id="echo"]').click();
 try {
+  if (mode === 'diagnosis') {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await goto('/');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => localStorage.setItem('kyurem.theme', value), theme);
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await goto('/');
+        const investigate = page.getByRole('article', { name: 'Investigate' });
+        const action = investigate.getByRole('link', { name: 'Open task' });
+        await action.waitFor();
+        assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
+        assert.equal(await action.getAttribute('href'), '/tasks/task-0');
+        assert(await page.locator('.overview-kpi').evaluateAll(cards => cards.length === 5 &&
+          cards.every(card => getComputedStyle(card).animationDelay === '0s' && getComputedStyle(card).opacity === '1')),
+        'reduced motion must show all five indicators without an entrance delay');
+        await fits(`diagnosis overview ${theme} ${width}px`);
+        if (process.env.VERIFY_SCREENSHOTS) {
+          await mkdir(process.env.VERIFY_SCREENSHOTS, { recursive: true });
+          await page.screenshot({ path: join(process.env.VERIFY_SCREENSHOTS, `diagnosis-${theme}-${width}.png`) });
+        }
+        await action.focus();
+        await page.keyboard.press('Enter');
+        await page.getByRole('heading', { name: 'task-0' }).waitFor();
+        await page.getByRole('button', { name: 'Jump to failing span' }).focus();
+        await page.keyboard.press('Enter');
+        const timeline = page.getByRole('article', { name: 'Timeline' });
+        const selected = timeline.getByRole('button', { name: /^Select span echo\.call,/, pressed: true });
+        await selected.waitFor();
+        assert(await selected.evaluate(el => el === document.activeElement), 'keyboard focus reaches the selected bar');
+        await fits(`diagnosis trace ${theme} ${width}px`);
+      }
+    }
+  }
   if (['fixtures', 'live'].includes(mode)) {
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -176,7 +210,7 @@ try {
 
     await goto('/');
     await page.getByRole('radio', { name: '1h', exact: true }).check();
-    await page.getByRole('link', { name: 'task-0', exact: true }).click();
+    await page.getByRole('article', { name: 'Investigate' }).getByRole('link', { name: 'Open task' }).click();
     await page.getByRole('heading', { name: 'task-0' }).waitFor();
     await goto('/agents');
     await page.getByRole('radio', { name: '1h', exact: true }).check();

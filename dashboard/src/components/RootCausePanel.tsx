@@ -24,6 +24,7 @@ interface AffectedSpan {
   name: string;
   agent: string;
   durationMs: number | null;
+  available: boolean;
 }
 
 /**
@@ -42,6 +43,7 @@ export function RootCausePanel({ rootCause, spans = [], onSelectSpan }: RootCaus
       const span = spans.find((candidate) => candidate.span_id === id);
       return {
         id,
+        available: span !== undefined,
         name: span?.name ?? id,
         agent: span?.agent ?? "",
         durationMs: typeof span?.duration_ms === "number" ? span.duration_ms : null,
@@ -97,6 +99,12 @@ export function RootCausePanel({ rootCause, spans = [], onSelectSpan }: RootCaus
         </div>
       </dl>
 
+      {onSelectSpan && spans.some((span) => span.span_id === rootCause.span_id) ? (
+        <button type="button" className="button button-primary" onClick={() => onSelectSpan(rootCause.span_id)}>
+          Jump to failing span
+        </button>
+      ) : null}
+
       <h3 className="sub-heading">Affected spans ({affected.length})</h3>
       {affected.length === 0 ? (
         <EmptyState title="No downstream spans affected" />
@@ -104,7 +112,7 @@ export function RootCausePanel({ rootCause, spans = [], onSelectSpan }: RootCaus
         <ul className="span-list" aria-label="Affected spans">
           {affected.map((span) => (
             <li key={span.id}>
-              {onSelectSpan ? (
+              {onSelectSpan && span.available ? (
                 <button
                   type="button"
                   className="button button-link span-name"

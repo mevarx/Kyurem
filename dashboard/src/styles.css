@@ -1741,7 +1741,7 @@ select:focus {
 
 .waterfall-row {
   display: grid;
-  grid-template-columns: minmax(80px, 160px) 1fr 80px;
+  grid-template-columns: minmax(0, 1fr) minmax(56px, 2fr) minmax(max-content, 4rem);
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
@@ -1981,6 +1981,7 @@ select:focus {
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

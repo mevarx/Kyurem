@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTaskDetail } from "../api/hooks";
 import type { Event, Span, Task } from "../api/types";
@@ -29,6 +29,22 @@ const SECTION_SUMMARY_CLASS =
 export function TaskDetail() {
   const { taskId = "" } = useParams<{ taskId: string }>();
   const query = useTaskDetail(taskId);
+
+  const [selection, setSelection] = useState<{ taskId: string; spanId: string | null; jump?: boolean }>({ taskId, spanId: null });
+  const timelineRef = useRef<HTMLElement>(null);
+  const selectedSpanId = selection.taskId === taskId ? selection.spanId : null;
+  const selectSpan = (spanId: string | null) => setSelection({ taskId, spanId });
+  const jumpToSpan = (spanId: string) => setSelection({ taskId, spanId, jump: true });
+  useEffect(() => {
+    if (!selection.jump || !selectedSpanId || !timelineRef.current) return;
+    const bars = timelineRef.current.querySelectorAll<HTMLButtonElement>("button[data-span-id]");
+    for (const bar of bars) {
+      if (bar.dataset.spanId === selectedSpanId) {
+        bar.focus();
+        break;
+      }
+    }
+  }, [selectedSpanId, selection]);
 
   const detail = query.data;
   const spansForMemo = detail?.spans;
@@ -109,7 +125,7 @@ export function TaskDetail() {
         </div>
         <StatusBadge label={task.status} tone={taskStatusTone(task.status)} />
       </header>
-      {isFailed && root_cause ? <RootCausePanel rootCause={root_cause} spans={spans} /> : null}
+      {isFailed && root_cause ? <RootCausePanel rootCause={root_cause} spans={spans} onSelectSpan={jumpToSpan} /> : null}
 
       <section className="stat-grid stat-grid-compact" aria-label="Task summary">
         <div className="stat-card">
@@ -160,17 +176,17 @@ export function TaskDetail() {
         </DashboardCard>
       ) : null}
 
-      {isFailed && root_cause ? null : <RootCausePanel rootCause={root_cause} spans={spans} />}
+      {isFailed && root_cause ? null : <RootCausePanel rootCause={root_cause} spans={spans} onSelectSpan={jumpToSpan} />}
 
       <div className="panel-row">
         <DashboardCard aria-label="Span tree" className="min-w-0">
           <DetailHeader title="Span tree" subtitle={`${formatNumber(spans.length)} spans`} />
-          <SpanTree spans={spans} highlightSpanIds={affectedSpanIds} />
+          <SpanTree spans={spans} highlightSpanIds={affectedSpanIds} selectedSpanId={selectedSpanId} onSelectSpan={selectSpan} />
         </DashboardCard>
 
-        <DashboardCard aria-label="Timeline" className="min-w-0">
+        <DashboardCard ref={timelineRef} aria-label="Timeline" className="min-w-0">
           <DetailHeader title="Timeline" subtitle="Span waterfall" />
-          <SpanWaterfall spans={spans} />
+          <SpanWaterfall spans={spans} selectedSpanId={selectedSpanId} onSelectSpan={selectSpan} />
         </DashboardCard>
       </div>
 

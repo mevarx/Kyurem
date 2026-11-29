@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
@@ -217,6 +217,30 @@ describe("dashboard routes", () => {
     renderAt("/tasks/task-1001");
     expect(await screen.findByRole("heading", { name: "task-1001" })).toBeInTheDocument();
     expect(await screen.findByText(/heuristic hint, not a verdict/i)).toBeInTheDocument();
+  });
+
+  it("jumps from root cause to the matching span in the timeline and selects it in the tree", async () => {
+    renderAt("/tasks/task-1001");
+    const timeline = await screen.findByRole("article", { name: "Timeline" });
+    fireEvent.click(screen.getByRole("button", { name: "Jump to failing span" }));
+    const bar = within(timeline).getByRole("button", { name: /^Select span planner: plan trip,/ });
+    expect(bar).toHaveFocus();
+    expect(bar).toHaveAttribute("aria-pressed", "true");
+    const tree = screen.getByRole("article", { name: "Span tree" });
+    expect(within(tree).getByRole("button", { name: /^Select span planner: plan trip/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("does not offer a jump when the root span is absent", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = input.toString().split("?")[0];
+      const body = path === "/api/v1/tasks/task-1001"
+        ? { ...taskDetail, root_cause: { ...taskDetail.root_cause, span_id: "absent" } }
+        : responseFor(path);
+      return Response.json(body);
+    }));
+    renderAt("/tasks/task-1001");
+    await screen.findByRole("article", { name: "Root cause" });
+    expect(screen.queryByRole("button", { name: "Jump to failing span" })).not.toBeInTheDocument();
   });
 
   it("renders the agents registry", async () => {

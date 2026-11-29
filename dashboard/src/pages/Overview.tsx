@@ -280,6 +280,7 @@ export function Overview() {
                     strokeWidth={2}
                     fill="url(#tputFill)"
                     dot={false}
+                    isAnimationActive={false}
                     activeDot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--card)" }}
                   />
                   <Area
@@ -290,6 +291,7 @@ export function Overview() {
                     strokeWidth={2}
                     fill="transparent"
                     dot={false}
+                    isAnimationActive={false}
                     activeDot={{ r: 4, fill: "var(--chart-2)", stroke: "var(--card)" }}
                   />
                 </AreaChart>
