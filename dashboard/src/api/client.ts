@@ -66,16 +66,6 @@ export function setStoredToken(token: string): void {
   }
 }
 
-/**
- * Effective token: a runtime token from the Settings page wins over the
- * build-time `VITE_KYUREM_API_TOKEN`.
- */
-export function getApiToken(): string {
-  const stored = getStoredToken();
-  if (stored !== "") return stored;
-  const configured = import.meta.env.VITE_KYUREM_API_TOKEN;
-  return typeof configured === "string" ? configured.trim() : "";
-}
 
 /**
  * Build a full request URL from a path and optional query parameters.
@@ -153,7 +143,7 @@ export interface ApiRequestOptions {
  */
 export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = getApiToken();
+  const token = getStoredToken();
   if (token !== "") {
     headers.Authorization = `Bearer ${token}`;
   }

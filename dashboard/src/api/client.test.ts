@@ -48,6 +48,19 @@ describe("api client", () => {
     expect(headers.Accept).toBe("application/json");
   });
 
+  it("ignores build-time API tokens", async () => {
+    vi.stubEnv("VITE_KYUREM_API_TOKEN", "synthetic-build-token");
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await apiFetch("/api/v1/settings");
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("surfaces the API error message on a 4xx response", async () => {
     vi.stubGlobal(
       "fetch",
