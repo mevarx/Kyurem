@@ -28,7 +28,7 @@ import { OverviewSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import { TimeRangePicker } from "../components/TimeRangePicker";
 import { useCountUp } from "../lib/useCountUp";
-import { formatCost, formatDuration, formatNumber, formatPercent, formatTime, formatTokens, formatUptime } from "../lib/format";
+import { formatCost, formatDateTime, formatDuration, formatNumber, formatPercent, formatTime, formatTokens, formatUptime } from "../lib/format";
 import { taskStatusTone } from "../lib/status";
 import { DEFAULT_TIME_RANGE, toApiWindow, type TimeRange } from "../lib/time";
 
@@ -59,7 +59,7 @@ export function Overview() {
   const spendSeries = useMemo(() => (data?.cost_over_time ?? []).map((b) => b.cost_usd ?? 0), [data]);
 
 
-  const recentDurations = useTasks({ limit: 100 }, { refetchInterval: LIVE_REFETCH_INTERVAL_MS });
+  const recentDurations = useTasks({ ...toApiWindow(range), limit: 100 }, { refetchInterval: LIVE_REFETCH_INTERVAL_MS });
   const latencyBins = useMemo(() => {
     const durations = (recentDurations.data?.items ?? [])
       .map((t) => t.duration_ms)
@@ -116,7 +116,7 @@ export function Overview() {
     );
   }
 
-  if (query.isError) {
+  if (query.isError && !data) {
     return (
       <div className="page overview-page">
         <PageHeader range={range} onRangeChange={setRange} />
@@ -126,10 +126,40 @@ export function Overview() {
   }
 
   const overview: OverviewData | undefined = data;
+  const [latestFailure, ...earlierFailures] = overview?.recent_failed_tasks ?? [];
 
   return (
     <div className="page overview-page">
       <PageHeader range={range} onRangeChange={setRange} />
+
+      <GatewayHealthStrip />
+      {query.isError ? (
+        <ErrorState title="Could not refresh overview" error={query.error} onRetry={() => void query.refetch()} />
+      ) : null}
+      <DashboardCard aria-label="Investigate" className="overview-investigate">
+        <DetailHeader title="Investigate" subtitle="Start with the latest failure in this range." />
+        {latestFailure ? (
+          <div className="overview-investigate-row">
+            <div className="overview-investigate-copy">
+              <div className="task-list-meta">
+                <StatusBadge label="Failed" tone="bad" />
+                <span>{formatDateTime(latestFailure.started_at)}</span>
+                <span className="mono">{formatDuration(latestFailure.duration_ms)}</span>
+              </div>
+              <strong className="mono">{latestFailure.task_id}</strong>
+              {latestFailure.error_message ? <p>{latestFailure.error_message}</p> : null}
+            </div>
+            <Link className="button button-primary" to={`/tasks/${encodeURIComponent(latestFailure.task_id)}`}>
+              Open task <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        ) : (
+          <div className="overview-investigate-row">
+            <p>No failed tasks in this range.</p>
+            <Link className="button" to="/tasks">View tasks</Link>
+          </div>
+        )}
+      </DashboardCard>
 
       <section className="kpi-grid" aria-label="Key indicators">
         <KpiCard
@@ -306,13 +336,13 @@ export function Overview() {
           )}
         </DashboardCard>
 
-        <DashboardCard aria-label="Recent failed tasks" className="overview-panel-main">
-          <DetailHeader title="Recent failed tasks" subtitle="Newest failures first">
+        <DashboardCard aria-label="Earlier failed tasks" className="overview-panel-main">
+          <DetailHeader title="Earlier failed tasks" subtitle="Newest failures first">
             <Link className="link-inline" to="/tasks">All tasks</Link>
           </DetailHeader>
-          {overview && overview.recent_failed_tasks.length > 0 ? (
+          {earlierFailures.length > 0 ? (
             <ul className="task-list">
-              {overview.recent_failed_tasks.map((task) => (
+              {earlierFailures.map((task) => (
                 <li key={task.task_id} className="task-list-item">
                   <Link className="task-id-link min-w-0 break-all" to={`/tasks/${encodeURIComponent(task.task_id)}`} title={task.task_id}>
                     {task.task_id}
@@ -330,7 +360,7 @@ export function Overview() {
               ))}
             </ul>
           ) : (
-            <EmptyState title="No failed tasks" description="Nothing failed in the selected window." icon="check" />
+            <EmptyState title="No earlier failures" icon="check" />
           )}
         </DashboardCard>
       </div>
@@ -362,7 +392,6 @@ export function Overview() {
           title="Window comparison"
         />
       </div>
-      <GatewayHealthStrip />
     </div>
   );
 }

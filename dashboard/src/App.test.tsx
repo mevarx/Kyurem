@@ -186,6 +186,28 @@ describe("dashboard routes", () => {
     expect(within(costCard).getByText("unknown", { exact: true })).toBeInTheDocument();
   });
 
+  it("places the latest failure before traffic metrics and links to its trace", async () => {
+    renderAt("/");
+    await screen.findByRole("region", { name: "Key indicators" });
+    const panel = screen.getByRole("article", { name: "Investigate" });
+    expect(within(panel).getByRole("link", { name: "Open task" })).toHaveAttribute("href", "/tasks/task-1001");
+    const metrics = screen.getByRole("region", { name: "Key indicators" });
+    expect(panel.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("provides a task-list entry point when there are no failed tasks", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = input.toString().split("?")[0];
+      const body = path === "/api/v1/overview" ? { ...overview, recent_failed_tasks: [] } : responseFor(path);
+      return Response.json(body);
+    }));
+    renderAt("/");
+    await screen.findByRole("region", { name: "Key indicators" });
+    const panel = screen.getByRole("article", { name: "Investigate" });
+    expect(within(panel).getByText("No failed tasks in this range.")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "View tasks" })).toHaveAttribute("href", "/tasks");
+  });
+
   it("renders the task list", async () => {
     renderAt("/tasks");
     expect(await screen.findByRole("link", { name: "task-1001" })).toBeInTheDocument();
