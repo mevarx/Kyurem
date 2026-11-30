@@ -146,7 +146,7 @@
   --input: #d8dae4;
 
   --foreground: #20212b;
-  --muted-foreground: #6d7083;
+  --muted-foreground: #63677b;
   --text-subtle: #8a8d9e;
 
   --primary: #6953d9;
@@ -2237,7 +2237,7 @@ select:focus {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-subtle);
+  color: var(--muted-foreground);
 }
 
 .stat-value {

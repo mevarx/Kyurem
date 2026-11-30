@@ -116,7 +116,7 @@ export function RootCausePanel({ rootCause, spans = [], onSelectSpan }: RootCaus
                 <button
                   type="button"
                   className="button button-link span-name"
-                  aria-label={`Jump to span ${span.id}`}
+                  aria-label={`Jump to ${span.name}`}
                   onClick={() => onSelectSpan(span.id)}
                 >
                   {span.name}

@@ -1,6 +1,7 @@
-// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|integrations|live|live-failover|down|auth
+// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|integrations|a11y|live|live-failover|down|auth
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 const mode = process.argv[2] ?? 'fixtures';
@@ -34,7 +35,7 @@ const taskDetail = {
 };
 let integrationsUnauthorized = false;
 let errorsFail = false, metadataFail = false, errorsDelay = false, shrink = false, releaseErrors;
-if (['fixtures', 'clicks', 'diagnosis', 'integrations'].includes(mode)) await page.route('**/api/v1/**', async route => {
+if (['fixtures', 'clicks', 'diagnosis', 'integrations', 'a11y'].includes(mode)) await page.route('**/api/v1/**', async route => {
   const u = new URL(route.request().url()), endpoint = u.pathname.split('/').pop();
   const json = body => route.fulfill({ json: body });
   const fail = message => route.fulfill({ status: 500, json: { error: { code: 'fixture_failure', message } } });
@@ -94,6 +95,30 @@ async function fits(label) {
 }
 const selectEcho = () => page.locator('.react-flow__node[data-id="echo"]').click();
 try {
+  if (mode === 'a11y') {
+    const require = createRequire(import.meta.url);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await goto('/');
+    const findings = [];
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate(value => localStorage.setItem('kyurem.theme', value), theme);
+      for (const [path, selector, text] of [
+        ['/', 'article', 'Investigate'], ['/tasks', 'th', 'Status'],
+        ['/tasks/task-0', 'article', 'Span events'], ['/integrations', 'h2', 'Agent activity'],
+        ['/settings', 'label', 'API token'],
+      ]) {
+        await goto(path);
+        await page.locator(selector).filter({ hasText: text }).first().waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await page.addScriptTag({ path: require.resolve('axe-core') });
+        const result = await page.evaluate(() => window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+        const violations = result.violations.filter(rule => ['serious', 'critical'].includes(rule.impact));
+        for (const { id, nodes } of violations) findings.push({ theme, path, id, targets: nodes.map(n => ({ target: n.target, detail: n.failureSummary })) });
+        if (!violations.length) console.log(`PASS axe ${theme} ${path} (390px)`);
+      }
+    }
+    assert.equal(findings.length, 0, JSON.stringify(findings, null, 2));
+  }
   if (mode === 'live-failover') {
     assert(process.env.VERIFY_TASK_ID, 'live-failover requires VERIFY_TASK_ID');
     await goto(`/tasks/${encodeURIComponent(process.env.VERIFY_TASK_ID)}`);
