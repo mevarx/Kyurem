@@ -272,6 +272,7 @@ describe("dashboard routes", () => {
     expect(heading).toHaveTextContent("Integrations");
     expect(screen.getByRole("link", { name: "Integrations" })).toHaveAttribute("href", "/integrations");
     expect(await screen.findByText("Last sync succeeded")).toBeInTheDocument();
+    expect(screen.getByText("Reports are opt-in. Activity resets when the gateway restarts.")).toBeVisible();
     expect(screen.getByText("Waiting for first sync")).toBeInTheDocument();
     expect(screen.getByText("Not configured")).toBeInTheDocument();
     expect(screen.getByText("Last run reported an error")).toBeInTheDocument();

@@ -36,7 +36,7 @@ export function Integrations() {
           <div className="integrations-toolbar">
             <div>
               <h2>Agent activity</h2>
-              <p className="muted">Manual reports only. Activity resets when the gateway restarts.</p>
+              <p className="muted">Reports are opt-in. Activity resets when the gateway restarts.</p>
             </div>
             <label className="integrations-search">
               <span>Search integrations</span>
