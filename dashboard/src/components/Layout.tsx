@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import DashboardLayout from "./watermelon/capitalio-dashboard/dashboard-layout";
 import { Launcher, type LauncherAction } from "./launcher";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { useTheme } from "../lib/useTheme";
 
 /** Application shell: Capitalio-based sidebar + topbar with the routed page. */
@@ -56,7 +57,7 @@ export function Layout() {
       <DashboardLayout onSearch={() => setPaletteOpen(true)}>
         <main id="main-content" className="app-main" tabIndex={-1}>
           <div key={pathname} className="route-transition">
-            <Outlet />
+            <RouteErrorBoundary><Outlet /></RouteErrorBoundary>
           </div>
         </main>
       </DashboardLayout>
