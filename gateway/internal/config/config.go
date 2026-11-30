@@ -379,6 +379,8 @@ type Management struct {
 	// acceptable on a loopback listener: validation rejects an open API
 	// bound to a non-loopback address.
 	AuthToken string `yaml:"auth_token" env:"AUTH_TOKEN"`
+	// RequireAuth also requires credentials on a loopback listener.
+	RequireAuth bool `yaml:"require_auth" env:"REQUIRE_AUTH"`
 	// Storage selects where the dashboard data comes from.
 	Storage Storage `yaml:"storage" env:"STORAGE"`
 }

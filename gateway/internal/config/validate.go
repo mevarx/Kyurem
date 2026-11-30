@@ -303,7 +303,12 @@ func validateManagement(m Management, mgmtAddr string) []error {
 		}
 	}
 
-	if m.Enabled && m.AuthToken == "" && mgmtAddr != "" && !isLoopbackAddr(mgmtAddr) {
+	if m.Enabled && m.AuthToken != strings.TrimSpace(m.AuthToken) {
+		errs = append(errs, errors.New("management.auth_token: must not contain surrounding whitespace"))
+	}
+	if m.Enabled && m.RequireAuth && strings.TrimSpace(m.AuthToken) == "" {
+		errs = append(errs, errors.New("management.auth_token: required when management.require_auth is enabled"))
+	} else if m.Enabled && m.AuthToken == "" && mgmtAddr != "" && !isLoopbackAddr(mgmtAddr) {
 		errs = append(errs, fmt.Errorf(
 			"management.auth_token: required when the management listener %s is not loopback", mgmtAddr))
 	}

@@ -216,3 +216,34 @@ func TestShippedConfigsValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestManagementRequireAuth(t *testing.T) {
+	const base = `
+listeners:
+  a2a:
+    addr: "127.0.0.1:8080"
+  admin:
+    addr: "127.0.0.1:8081"
+  mgmt:
+    addr: "127.0.0.1:8082"
+management:
+  enabled: true
+  require_auth: true
+agents:
+  - name: echo
+    upstreams:
+      - url: http://127.0.0.1:9010
+`
+	t.Setenv("KYUREM_MANAGEMENT_AUTH_TOKEN", "")
+	if _, err := LoadBytes([]byte(base)); err == nil || !strings.Contains(err.Error(), "management.auth_token: required") {
+		t.Fatalf("expected missing management token error on loopback, got %v", err)
+	}
+	t.Setenv("KYUREM_MANAGEMENT_AUTH_TOKEN", "  ")
+	if _, err := LoadBytes([]byte(base)); err == nil || !strings.Contains(err.Error(), "management.auth_token") {
+		t.Fatalf("expected blank management token rejection, got %v", err)
+	}
+	t.Setenv("KYUREM_MANAGEMENT_AUTH_TOKEN", "fixture-management-token")
+	if _, err := LoadBytes([]byte(base)); err != nil {
+		t.Fatalf("authenticated management: %v", err)
+	}
+}
