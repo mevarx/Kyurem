@@ -5,15 +5,21 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   dashboard:
     name: Dashboard (ts)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: dashboard
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -23,12 +29,32 @@ jobs:
         run: npm ci
       - name: Generate API types
         # The dashboard types come from api/openapi.yaml, never by hand.
-        run: npm run gen:api
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Test
-        run: npm test
+        run: npm test -- --maxWorkers=2
       - name: Build
         run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Check primary dashboard flows on the production build
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/kyurem-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          export VERIFY_DASH_ORIGIN=http://127.0.0.1:4173
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS "$VERIFY_DASH_ORIGIN" -o /dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then cat "$RUNNER_TEMP/kyurem-preview.log"; exit 1; fi
+          node scripts/verify-dashboard.mjs diagnosis
+          node scripts/verify-dashboard.mjs integrations
+          node scripts/verify-dashboard.mjs a11y
