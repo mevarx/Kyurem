@@ -1,0 +1,26 @@
+name: Deployment Smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [verify/deployment]
+  pull_request:
+    paths:
+      - '.github/workflows/deployment-smoke.yml'
+      - 'deploy/**'
+      - 'config/kyurem.compose.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Demo stack and persistence
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise Docker Compose with disposable volumes
+        run: bash deploy/compose/verify-demo.sh
