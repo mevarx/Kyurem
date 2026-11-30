@@ -2,20 +2,10 @@ import { memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ArrowUpRight, Clock3, Coins, Layers3, ShieldAlert, type LucideIcon } from "lucide-react";
 import "./overview.css";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { LIVE_REFETCH_INTERVAL_MS, useCosts, useOverview, useSettings, useTasks } from "../api/hooks";
 import type { Overview as OverviewData } from "../api/types";
 import {
   DashboardCard,
-  DashboardChartTooltip,
   DetailHeader,
   DetailTag,
 } from "../components/watermelon/capitalio-dashboard/components/capitalio/shared";
@@ -26,6 +16,7 @@ import { SinceYouLeft } from "../components/since-you-left";
 import { Sparkline } from "../components/Sparkline";
 import { OverviewSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
+import { TrafficChart } from "../components/TrafficChart";
 import { TimeRangePicker } from "../components/TimeRangePicker";
 import { useCountUp } from "../lib/useCountUp";
 import { formatCost, formatDateTime, formatDuration, formatNumber, formatPercent, formatTime, formatTokens, formatUptime } from "../lib/format";
@@ -237,66 +228,7 @@ export function Overview() {
               icon="search"
             />
           ) : (
-            <div className="chart-frame chart-frame-main">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={taskChart} margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
-                  <defs>
-                    <linearGradient id="tputFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.2} />
-                      <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: "var(--text-subtle)" }}
-                    tickLine={false}
-                    axisLine={false}
-                    interval="preserveStartEnd"
-                    minTickGap={36}
-                    padding={{ left: 4, right: 8 }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tick={{ fontSize: 11, fill: "var(--text-subtle)" }}
-                    width={44}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    cursor={false}
-                    content={
-                      <DashboardChartTooltip
-                        colors={{ total: "var(--chart-1)", succeeded: "var(--chart-2)" }}
-                        names={{ total: "tasks", succeeded: "succeeded" }}
-                      />
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="total"
-                    name="requests"
-                    stroke="var(--chart-1)"
-                    strokeWidth={2}
-                    fill="url(#tputFill)"
-                    dot={false}
-                    isAnimationActive={false}
-                    activeDot={{ r: 4, fill: "var(--chart-1)", stroke: "var(--card)" }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="succeeded"
-                    name="succeeded"
-                    stroke="var(--chart-2)"
-                    strokeWidth={2}
-                    fill="transparent"
-                    dot={false}
-                    isAnimationActive={false}
-                    activeDot={{ r: 4, fill: "var(--chart-2)", stroke: "var(--card)" }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <TrafficChart buckets={taskChart} />
           )}
           </DashboardCard>
 

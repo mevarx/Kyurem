@@ -32,16 +32,6 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
-          query: ["@tanstack/react-query"],
-          charts: ["recharts"],
-          graph: ["@xyflow/react", "dagre"],
-        },
-      },
-    },
   },
   test: {
     environment: "jsdom",

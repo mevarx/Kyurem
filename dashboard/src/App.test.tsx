@@ -186,6 +186,14 @@ describe("dashboard routes", () => {
     expect(within(costCard).getByText("unknown", { exact: true })).toBeInTheDocument();
   });
 
+  it("shows the traffic bucket value without requiring a mouse", async () => {
+    renderAt("/");
+    await screen.findByRole("region", { name: "Key indicators" });
+    const control = screen.getByLabelText("Traffic time bucket");
+    fireEvent.change(control, { target: { value: "0" } });
+    expect(screen.getByRole("status", { name: "Selected traffic bucket" })).toHaveTextContent(/22 tasks.*20 succeeded/);
+  });
+
   it("places the latest failure before traffic metrics and links to its trace", async () => {
     renderAt("/");
     await screen.findByRole("region", { name: "Key indicators" });

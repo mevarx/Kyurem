@@ -72,3 +72,8 @@
   .overview-page .chart-frame-main { height: 220px; }
   .overview-chart-summary strong { font-size: 26px; }
 }
+
+.traffic-chart { min-width: 0; display: grid; gap: 6px; }
+.traffic-chart svg { display: block; width: 100%; height: clamp(100px, 18vw, 210px); }
+.traffic-chart input { width: 100%; min-width: 0; accent-color: var(--chart-1); }
+.traffic-chart output { min-height: 20px; font-variant-numeric: tabular-nums; }
