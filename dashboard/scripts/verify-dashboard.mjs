@@ -1,4 +1,4 @@
-// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|integrations|live|down|auth
+// Vite must be running. Run: node scripts/verify-dashboard.mjs fixtures|clicks|diagnosis|integrations|live|live-failover|down|auth
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -78,7 +78,8 @@ if (['fixtures', 'clicks', 'diagnosis', 'integrations'].includes(mode)) await pa
   return route.fulfill({ status: 404, json: { error: { message: 'fixture endpoint unavailable' } } });
 });
 const visible = text => page.getByText(text, { exact: true }).first().waitFor();
-async function goto(path) { await page.goto('http://127.0.0.1:5173' + path, { waitUntil: 'domcontentloaded' }); await page.locator('h1').waitFor(); }
+const origin = process.env.VERIFY_DASH_ORIGIN ?? 'http://127.0.0.1:5173';
+async function goto(path) { await page.goto(origin + path, { waitUntil: 'domcontentloaded' }); await page.locator('h1').waitFor(); }
 async function fits(label) {
   const sizes = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth,
     regions: [...document.querySelectorAll('.app-main,.page')].map(e => ({ client: e.clientWidth, scroll: e.scrollWidth })) }));
@@ -93,6 +94,19 @@ async function fits(label) {
 }
 const selectEcho = () => page.locator('.react-flow__node[data-id="echo"]').click();
 try {
+  if (mode === 'live-failover') {
+    assert(process.env.VERIFY_TASK_ID, 'live-failover requires VERIFY_TASK_ID');
+    await goto(`/tasks/${encodeURIComponent(process.env.VERIFY_TASK_ID)}`);
+    await page.getByRole('heading', { name: process.env.VERIFY_TASK_ID, exact: true }).waitFor();
+    const events = page.getByRole('article', { name: 'Span events' });
+    for (const name of ['kyurem.retry', 'kyurem.failover']) await events.getByText(name, { exact: false }).first().waitFor();
+    await fits('live failover trace 390px');
+    if (process.env.VERIFY_SCREENSHOTS) {
+      await mkdir(process.env.VERIFY_SCREENSHOTS, { recursive: true });
+      await events.screenshot({ path: join(process.env.VERIFY_SCREENSHOTS, 'live-failover.png') });
+    }
+    console.log('PASS live failover: real task shows retry and failover in the browser');
+  }
   if (mode === 'integrations') {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     for (const width of [320, 390, 1440]) {
