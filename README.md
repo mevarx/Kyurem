@@ -133,7 +133,7 @@ Every tier drained to zero active streams. The 10k tier passed 9 of 9 runs at th
 
 ## Releases
 
-Pushing a version tag such as `v0.2.0` triggers the release workflow, which builds binaries for Linux, macOS and Windows (amd64 and arm64 where supported) and publishes multi-architecture (linux/amd64, linux/arm64) images to GHCR:
+Pushing a version tag such as `v0.3.0` triggers the release workflow, which builds binaries for Linux, macOS and Windows (amd64 and arm64 where supported) and publishes multi-architecture (linux/amd64, linux/arm64) images to GHCR:
 
 `ghcr.io/mevarx/kyurem-gateway` · `kyurem-dashboard` · `kyurem-demo` · `kyurem-python-demo`
 
@@ -167,7 +167,7 @@ gateway/             Go gateway (cmd/kyurem and internal packages)
 
 ## Status and limitations
 
-Milestones M1 to M7 are delivered, and Kyurem v0.2.0 is the current tagged release; see [`docs/milestones.md`](docs/milestones.md) and the [v0.2.0 release notes](docs/releases/v0.2.0.md). Open items: broader ACTS coverage beyond the smoke profile and dashboard policy editing (policy currently lives in configuration files).
+See the [v0.3.0 release notes](docs/releases/v0.3.0.md) and [verification record](docs/releases/launch-preview.md) for changes, tested scope, and deployment limits. Agent activity reporting is manual; dashboard policy is managed through gateway configuration.
 
 More documentation: [`docs/telemetry-conventions.md`](docs/telemetry-conventions.md).
 

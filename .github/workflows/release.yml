@@ -5,8 +5,7 @@ on:
     tags: ["v*.*.*"]
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -16,6 +15,7 @@ jobs:
   binaries:
     name: Build ${{ matrix.platform }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +42,8 @@ jobs:
             ext: .exe
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.x"
@@ -53,17 +55,28 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           VERSION: ${{ github.ref_name }}
+          PLATFORM: ${{ matrix.platform }}
+          EXT: ${{ matrix.ext }}
         run: |
           set -euo pipefail
           mkdir -p ../dist
-          binary="kyurem-${VERSION}-${{ matrix.platform }}${{ matrix.ext }}"
+          binary="kyurem-${VERSION}-${PLATFORM}${EXT}"
           CGO_ENABLED=0 go build -trimpath \
             -ldflags="-s -w -X github.com/kyurem-project/kyurem/gateway/internal/version.Version=${VERSION}" \
             -o "../dist/${binary}" ./cmd/kyurem
-          if [ "${{ matrix.goos }}" = windows ]; then
-            (cd ../dist && zip -q "kyurem-${VERSION}-${{ matrix.platform }}.zip" "${binary}")
+          if [ "$PLATFORM" = linux-amd64 ]; then
+            version_line="$("../dist/${binary}" version)"
+            [[ "$version_line" = "kyurem ${VERSION} ("* ]]
+          fi
+          cd ../dist
+          if [ "$GOOS" = windows ]; then
+            archive="kyurem-${VERSION}-${PLATFORM}.zip"
+            zip -q "$archive" "$binary"
+            unzip -tq "$archive"
           else
-            (cd ../dist && tar -czf "kyurem-${VERSION}-${{ matrix.platform }}.tar.gz" "${binary}")
+            archive="kyurem-${VERSION}-${PLATFORM}.tar.gz"
+            tar -czf "$archive" "$binary"
+            [[ "$(tar -tzf "$archive")" = "$binary" ]]
           fi
       - uses: actions/upload-artifact@v4
         with:
@@ -75,6 +88,10 @@ jobs:
   images:
     name: Publish ${{ matrix.name }} image
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +106,8 @@ jobs:
             file: deploy/docker/python-demo.Dockerfile
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -117,7 +136,19 @@ jobs:
     name: Publish GitHub release
     needs: [binaries, images]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify tagged release notes
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          test -s "docs/releases/${VERSION}.md"
+          grep -Fx "# Kyurem ${VERSION}" "docs/releases/${VERSION}.md"
       - uses: actions/download-artifact@v4
         with:
           pattern: binaries-*
@@ -128,6 +159,10 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           name: Kyurem ${{ github.ref_name }}
-          generate_release_notes: true
+          body_path: docs/releases/${{ github.ref_name }}.md
+          generate_release_notes: false
+          draft: false
+          prerelease: false
           make_latest: true
+          fail_on_unmatched_files: true
           files: release/*
