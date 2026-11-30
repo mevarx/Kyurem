@@ -288,8 +288,7 @@ compose/collector configuration is validated statically in CI.
 
 ## Management API and cost (M3)
 
-M3 adds a read-only management API on its own listener
-(`listeners.mgmt.addr`) and the dashboard on top of it. The API reads the
+The management API runs on its own listener (`listeners.mgmt.addr`) and backs the dashboard. Trace and cost routes are read-only. [Connector activity reporting](integrations.md) uses a separate credential and does not enter trace or cost aggregation. The API reads the
 same spans this document describes, from ClickHouse (the compose stack) or
 from a bounded in-process ring (local development), and the aggregation
 semantics live in one place: a task is a trace, the cost of a task is the

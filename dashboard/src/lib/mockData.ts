@@ -289,7 +289,7 @@ function mockCosts(groupBy: string) {
 
 function mockSettings() {
   return {
-    version: "0.3.0",
+    version: "0.3.1",
     spec_version: "1.0.0",
     service_name: "kyurem-gateway",
     a2a_go_sdk_version: "0.9.2",

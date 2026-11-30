@@ -1,78 +1,45 @@
-# Dashboard fixes and verification
+# Dashboard verification
 
-Verified on 2026-11-16 against checkout `1ba1cdb0e6ffd352719e1f54c1b8a164a3ef81a0`.
-No AGENTS.md instructions were present. This checkout is newer than the
-investigation commit `c048201fc198e00ebbc374f706ebc44469f852be`.
+Use the production bundle for release checks and Vite development for iteration. The dashboard speaks the management API through a same-origin `/api` proxy; the default gateway management listener is `127.0.0.1:8082`. If that listener differs, set `KYUREM_API_ORIGIN` before starting Vite. Never put bearer tokens in build-time variables.
 
-## Changes
+## Build and test
 
-- Agents, graph nodes and the graph inspector share `verificationTone`.
-  The actual gateway constants in `gateway/internal/trust/trust.go` are
-  verified (green), unverified (negative), unsigned (warning), and unchecked
-  (neutral). Unknown and unfamiliar statuses remain neutral.
-- Constrained the shell/page sizing, made grid minimums fit narrow containers,
-  retained table-local scrolling and exposed thin table scrollbars. Removed
-  the nested Tasks scroll region. Policy review actions wrap at narrow widths.
-  The newer checkout already contained some shell sizing fixes: the original
-  1,126 px document overflow was not reproduced with its example data.
-- Graph metadata and recent-error requests distinguish pending, failure and
-  successful empty states. Each failed request has its own retry. Metadata
-  failures are visible even before a node is selected; the graph stays usable.
-- Time-range changes reset task pagination. Successful live responses that
-  invalidate the current page trigger a query for the last valid page.
-- Shared API errors preserve gateway messages and status codes, distinguish
-  transport failures from HTTP failures, and explain management API/proxy/base
-  URL checks. Authentication/authorization errors point to credentials and
-  permissions. HTTP 500 alone does not claim a definite connection failure.
-  Settings stays accessible and does not report a successful connection while
-  its initial request is pending.
+From the repository root:
 
-## Automated checks
-
-From `dashboard/`: `npm ci`, `npm run build`, `npm run lint`, `npm test`.
-All succeeded, including 79 tests in 13 files. Focused coverage includes
-verification in all three rendered views, graph loading/failure/empty/retry,
-pagination narrowing and live shrinking totals, and transport/401/403/500 errors.
-Lint reports eight existing warnings. The production build reports circular
-charts/graph chunks and a large chunk warning. Installation reports seven
-moderate dependency advisories; dependency upgrades were outside this change.
-
-## Browser checks
-
-Used local Chromium through Playwright with Vite on `127.0.0.1:5173`, the
-rebuilt gateway using `config/kyurem.example.yaml`, and rebuilt go-echo,
-go-upper and demo-client binaries from the README quickstart. Generated direct,
-chained and streaming traffic. Checked Tasks, Agents, Policy, Costs and graph
-at 390 px and 1440 px with real gateway data.
-
-The reusable `dashboard/scripts/verify-dashboard.mjs` supports these modes:
-
-```powershell
-# Run in dashboard/ with Vite running.
-node scripts/verify-dashboard.mjs fixtures
-node scripts/verify-dashboard.mjs live
-# Stop the management API before this mode.
-node scripts/verify-dashboard.mjs down
-# Start the gateway with KYUREM_MANAGEMENT_AUTH_TOKEN before this mode.
-# Optional VERIFY_API_TOKEN also verifies saving valid credentials in Settings.
-node scripts/verify-dashboard.mjs auth
+```sh
+make dashboard-install dashboard-check dashboard-build
 ```
 
-Fixtures supply six verification outcomes, 51 tasks, priced usage, policy rules,
-a populated caller/callee matrix and decision review cards. They also supply
-slow, empty and HTTP 500 graph secondary responses, recovery after retry,
-a narrower one-task time range, and a live total shrinking from 51 to one.
-All five pages fit at 320, 390 and 1440 px. At 390 px, the document width is
-390 px and main/page content does not overflow. Wide table regions support
-keyboard arrows and synthesized touch swipes; all remain focusable and labelled.
+`dashboard-check` regenerates the OpenAPI types, typechecks, lints, and runs Vitest. Do not edit the generated schema by hand. The [dashboard workflow](../.github/workflows/dashboard.yml) also checks generated-file parity and runs Chromium against the production build.
 
-The real gateway-down check used Vite's actual HTTP 500 proxy response.
-The authentication check separately used the real gateway requiring a bearer
-token: all data routes retained HTTP 401 and credential guidance, Settings
-remained accessible, and saving a valid token recovered real agent data.
-No browser runtime errors occurred in the verification runs.
+## Browser checks with fixture data
 
-Limitations: mobile checks use Chromium viewport/touch emulation, not a physical
-phone. Production reverse proxies and ClickHouse were not exercised. Populated
-policy/failure/pagination edge cases use the explicitly identified fixtures;
-the shipped example runs policy off and cannot readily generate those states.
+In `dashboard/`, run `npx playwright install chromium` once. Build with `npm run build`, then start `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In another Bash shell from `dashboard/`:
+
+```sh
+export VERIFY_DASH_ORIGIN=http://127.0.0.1:4173
+node scripts/verify-dashboard.mjs fixtures
+node scripts/verify-dashboard.mjs clicks
+node scripts/verify-dashboard.mjs diagnosis
+node scripts/verify-dashboard.mjs integrations
+node scripts/verify-dashboard.mjs a11y
+node scripts/verify-performance.mjs
+```
+
+- `fixtures` and `clicks` cover navigation, time range, pagination, local table scrolling, graph failures and recovery, and common controls. `VERIFY_THEME=light` runs the fixture check in light mode.
+- `diagnosis` follows Overview → failed task → failing span with keyboard focus and reduced motion at 320, 390 and 1440 px in both themes. `integrations` checks search, copying a token-free example command, narrow layouts, and a 401 recovery entry point.
+- `a11y` fails on serious or critical axe findings across five key routes at 390 px in both themes. It is not a manual accessibility audit or a physical-phone test.
+- `verify-performance.mjs` starts its own loopback preview for five cold Overview loads with CPU throttling and controlled API delay. It checks compressed JavaScript, graph chunk isolation, LCP, click timing, and layout shift. It does not measure a deployed network or service.
+
+## Browser checks with a real gateway
+
+For the failover walkthrough from the repository root:
+
+```sh
+make python-install dashboard-install
+KYUREM_DEMO_VERIFY_BROWSER=1 make demo-m6-check
+```
+
+This creates a task, checks its successful fallback in the management API, and verifies retry and failover events in Chromium. If port 5173 is occupied, set `KYUREM_DEMO_DASH_PORT` to an unused port. The [Docker smoke workflow](../.github/workflows/deployment-smoke.yml) separately verifies authenticated Nginx proxying and ClickHouse trace readback after restart. Neither check validates an operator's production TLS or backup configuration.
+
+For a gateway and Vite already running, `live` exercises the real read paths; `down` expects the gateway to be stopped; `auth` expects authentication enabled. For the optional credential entry assertion in `auth`, set `VERIFY_API_TOKEN` to a synthetic development credential in the test environment. `VERIFY_DASH_ORIGIN` defaults to `http://127.0.0.1:5173` if not set. Do not use fixture mode as evidence that Docker, auth, or a vendor connector was exercised.

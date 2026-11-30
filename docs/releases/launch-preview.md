@@ -1,6 +1,6 @@
 # Launch preview verification
 
-**Status: local preview; not published and not a production certification.** The Windows gateway archive was built from `3745b0c`. The dashboard and application changes below are included there. The Nginx headers were tested separately at `2e2b6ab64876c6810854309654378732226f189f`. Checks ran on Windows amd64 on 2026-11-30 with Go `1.26.11`; the browser checks use the locked Playwright Chromium.
+**Historical record: local preview, before v0.3.0 was published.** For current behavior and Docker smoke coverage, see the [v0.3.1 release notes](v0.3.1.md). The Windows gateway archive was built from `3745b0c`. The dashboard and application changes below are included there. The Nginx headers were tested separately at `2e2b6ab64876c6810854309654378732226f189f`. Checks ran on Windows amd64 on 2026-11-30 with Go `1.26.11`; the browser checks use the locked Playwright Chromium.
 
 ## What passed
 

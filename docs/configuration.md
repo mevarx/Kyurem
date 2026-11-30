@@ -115,9 +115,7 @@ Span names, attributes, sampling and drop semantics are specified in
 
 Set `management.require_auth: true` (`KYUREM_MANAGEMENT_REQUIRE_AUTH=true`) to require `management.auth_token` even when the listener binds to loopback. The [deployment example](deployment.md) enables it.
 
-The management API is a read-only, authenticated, versioned HTTP API under
-`/api/v1` on its own listener. It backs the dashboard and is described by
-`api/openapi.yaml`.
+The versioned management API runs under `/api/v1` on its own listener and is described by [OpenAPI](../api/openapi.yaml). Management credentials authorize the read routes. The opt-in [integration write route](integrations.md) has a separate per-source credential that cannot read the API.
 
 ```yaml
 listeners:
@@ -156,6 +154,7 @@ Environment overrides:
 |---|---|
 | `KYUREM_LISTENERS_MGMT_ADDR` | `listeners.mgmt.addr` |
 | `KYUREM_MANAGEMENT_ENABLED` | `management.enabled` |
+| `KYUREM_MANAGEMENT_REQUIRE_AUTH` | `management.require_auth` |
 | `KYUREM_MANAGEMENT_AUTH_TOKEN` | `management.auth_token` |
 | `KYUREM_MANAGEMENT_STORAGE_DRIVER` | `management.storage.driver` |
 | `KYUREM_MANAGEMENT_STORAGE_MEMORY_CAPACITY` | `management.storage.memory_capacity` |
@@ -172,8 +171,7 @@ Validation rules:
 - `management.storage.driver` is `memory` or `clickhouse`;
 - `memory_capacity` is positive and at most 1048576;
 - the clickhouse driver requires `clickhouse.url` with a host;
-- `management.auth_token` is required when the management listener is not
-  loopback;
+- An enabled management listener requires `auth_token` when its address is not loopback or `management.require_auth` is `true`;
 - every `pricing` entry has a model and non-negative prices.
 
 ## Agents

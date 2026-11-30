@@ -29,19 +29,19 @@ Kyurem records the latest outcome reported for each configured source. The sync 
 
 ## Included presets
 
-All ten are **manual**: the standard sender reports an outcome on the operator's behalf. It does not automatically connect to the vendor, and no native connector is verified here. The `omp` and `pi` labels do not imply support for a particular upstream project or version.
+All ten support the manual sender. The optional [Claude Code hooks](integrations/claude-code.md) also automate completed-response and API-error reports; they are never installed automatically. No native automation is verified for the other presets. The `omp` and `pi` labels do not imply support for a particular upstream project or version.
 
-| Tool | Source ID |
-|---|---|
-| Claude Code | `claude-code` |
-| Codex | `codex` |
-| Hermes | `hermes` |
-| OpenCode | `opencode` |
-| T3 Code | `t3code` |
-| Cursor | `cursor` |
-| Devin | `devin` |
-| Antigravity | `antigravity` |
-| omp | `omp` |
-| pi | `pi` |
+| Tool | Source ID | Reporting |
+|---|---|---|
+| Claude Code | `claude-code` | Manual or [opt-in hooks](integrations/claude-code.md) |
+| Codex | `codex` | Manual |
+| Hermes | `hermes` | Manual |
+| OpenCode | `opencode` | Manual |
+| T3 Code | `t3code` | Manual |
+| Cursor | `cursor` | Manual |
+| Devin | `devin` | Manual |
+| Antigravity | `antigravity` | Manual |
+| omp | `omp` | Manual |
+| pi | `pi` | Manual |
 
 Run `kyurem sync --help` for the current binary's catalog. From the source checkout, `make sync-check` builds and starts a temporary gateway and verifies a report and readback for each preset using fixture credentials; it does not contact vendors.
