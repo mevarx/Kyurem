@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "kyurem sync --source claude-code --url http://127.0.0.1:8082 --outcome ok >/dev/null",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "kyurem sync --source claude-code --url http://127.0.0.1:8082 --outcome error >/dev/null",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}
