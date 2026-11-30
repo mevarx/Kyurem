@@ -28,8 +28,8 @@ const (
 	// error message.
 	maxClickHouseErrorBody = 512
 	// clickHouseTimeLayout renders a timestamp the way ClickHouse wants
-	// it in a DateTime64 literal: RFC3339 with nanosecond precision.
-	clickHouseTimeLayout = "2006-01-02T15:04:05.000000000Z07:00"
+	// it in a DateTime64 HTTP parameter: no timezone suffix, nanosecond precision.
+	clickHouseTimeLayout = "2006-01-02 15:04:05.000000000"
 )
 
 // ClickHouseOptions configures the ClickHouse store.
@@ -206,8 +206,8 @@ func (s *ClickHouseStore) errorBody(r io.Reader) string {
 
 // buildSpanQuery renders the one statement the store sends.
 //
-// The time bounds are passed as query parameters ({from:DateTime64(9)}
-// and {to:DateTime64(9)}), so the statement carries no timestamp
+// The time bounds are passed as query parameters ({from:DateTime64(9, 'UTC')}
+// and {to:DateTime64(9, 'UTC')}), so the statement carries no timestamp
 // literal. The trace id is caller-supplied and is inlined as an escaped
 // literal: single quotes and backslashes are escaped, so a trace id can
 // never terminate the literal and change the statement.
@@ -215,7 +215,7 @@ func buildSpanQuery(q SpanQuery) string {
 	var b strings.Builder
 	b.WriteString("SELECT Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ResourceAttributes, SpanAttributes, Duration, StatusCode, StatusMessage, Events\n")
 	b.WriteString("FROM " + clickHouseTable + "\n")
-	b.WriteString("WHERE Timestamp >= {from:DateTime64(9)} AND Timestamp < {to:DateTime64(9)}\n")
+	b.WriteString("WHERE Timestamp >= {from:DateTime64(9, 'UTC')} AND Timestamp < {to:DateTime64(9, 'UTC')}\n")
 	if q.TraceID != "" {
 		b.WriteString("AND TraceId = '" + escapeClickHouseLiteral(q.TraceID) + "'\n")
 	}
@@ -301,7 +301,8 @@ func clickHouseWindowTo(to time.Time) time.Time {
 }
 
 // formatClickHouseTime renders a timestamp as a ClickHouse DateTime64
-// literal value (RFC3339 with nanoseconds).
+// HTTP parameter. The query type declares UTC so the database session
+// timezone cannot affect interpretation.
 func formatClickHouseTime(t time.Time) string {
 	return t.UTC().Format(clickHouseTimeLayout)
 }

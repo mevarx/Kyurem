@@ -229,7 +229,7 @@ func TestClickHouseStoreSendsExpectedRequest(t *testing.T) {
 	}
 	defer func() { _ = store.Close() }()
 
-	from := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
+	from := time.Date(2026, 10, 20, 14, 0, 0, 123456789, time.FixedZone("fixture +02", 2*60*60))
 	to := from.Add(time.Hour)
 	if _, err := store.Spans(context.Background(), SpanQuery{
 		Window:  Window{From: from, To: to},
@@ -246,8 +246,8 @@ func TestClickHouseStoreSendsExpectedRequest(t *testing.T) {
 	if !strings.Contains(req.body, "FROM otel.otel_traces") {
 		t.Errorf("body does not select the trace table: %s", req.body)
 	}
-	if !strings.Contains(req.body, "Timestamp >= {from:DateTime64(9)}") ||
-		!strings.Contains(req.body, "Timestamp < {to:DateTime64(9)}") {
+	if !strings.Contains(req.body, "Timestamp >= {from:DateTime64(9, 'UTC')}") ||
+		!strings.Contains(req.body, "Timestamp < {to:DateTime64(9, 'UTC')}") {
 		t.Errorf("body does not carry the time bounds: %s", req.body)
 	}
 	if !strings.Contains(req.body, "AND TraceId = '4bf92f3577b34da6a3ce929d0e0e4736'") {
@@ -270,10 +270,10 @@ func TestClickHouseStoreSendsExpectedRequest(t *testing.T) {
 	if got := query.Get("database"); got != "otel" {
 		t.Errorf("database param = %q, want otel", got)
 	}
-	if got := query.Get("param_from"); got != "2026-10-20T12:00:00.000000000Z" {
+	if got := query.Get("param_from"); got != "2026-10-20 12:00:00.123456789" {
 		t.Errorf("param_from = %q", got)
 	}
-	if got := query.Get("param_to"); got != "2026-10-20T13:00:00.000000000Z" {
+	if got := query.Get("param_to"); got != "2026-10-20 13:00:00.123456789" {
 		t.Errorf("param_to = %q", got)
 	}
 	if got := query.Get("param_n"); got != "25" {
@@ -339,7 +339,7 @@ func TestBuildSpanQuery(t *testing.T) {
 		if !strings.Contains(got, "FROM otel.otel_traces") {
 			t.Errorf("missing table: %s", got)
 		}
-		if !strings.Contains(got, "WHERE Timestamp >= {from:DateTime64(9)} AND Timestamp < {to:DateTime64(9)}") {
+		if !strings.Contains(got, "WHERE Timestamp >= {from:DateTime64(9, 'UTC')} AND Timestamp < {to:DateTime64(9, 'UTC')}") {
 			t.Errorf("missing time bounds: %s", got)
 		}
 		if !strings.Contains(got, "ORDER BY Timestamp ASC") {
@@ -376,7 +376,9 @@ func TestBuildSpanQuery(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("trace id is not escaped: %s", got)
 		}
-		if n := countUnescapedQuotes(got); n != 2 {
+		_, filter, _ := strings.Cut(got, "\nAND TraceId = ")
+		filter, _, _ = strings.Cut(filter, "\n")
+		if n := countUnescapedQuotes(filter); n != 2 {
 			t.Errorf("the trace id can break out of the literal (%d unescaped quotes): %s", n, got)
 		}
 	})
