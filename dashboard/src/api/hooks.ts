@@ -5,7 +5,7 @@
  * from the generated OpenAPI schema (see `api/types.ts`).
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { apiFetch, type QueryParams } from "./client";
+import { apiFetch, ApiError, type QueryParams } from "./client";
 import type {
   AgentsResponse,
   CostGroupBy,
@@ -56,7 +56,12 @@ function useApiQuery<T>(
     queryKey,
     queryFn: ({ signal }) => apiFetch<T>(path, { query, signal }),
     staleTime: options.staleTime ?? 5_000,
-    refetchInterval: options.refetchInterval ?? false,
+    retry: (failures, error) => failures === 0 && error instanceof ApiError && (error.status === 0 || error.status >= 500),
+    refetchInterval: ({ state: { error } }) => {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return false;
+      return options.refetchInterval ?? false;
+    },
+    refetchIntervalInBackground: false,
     enabled: options.enabled ?? true,
   });
 }
