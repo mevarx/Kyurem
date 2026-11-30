@@ -3,12 +3,13 @@ name: Deployment Smoke
 on:
   workflow_dispatch:
   push:
-    branches: [verify/deployment]
+    branches: [main, verify/deployment]
   pull_request:
     paths:
       - '.github/workflows/deployment-smoke.yml'
       - 'deploy/**'
       - 'config/kyurem.compose.yaml'
+      - 'gateway/internal/storage/**'
 
 permissions:
   contents: read
