@@ -1,6 +1,6 @@
 # Kyurem launch brief
 
-This is a draft, not a launch announcement. Publish only after checking the candidate build and the links below. The existing [demo stack](../deploy/compose/docker-compose.yml) is for trusted local use, not public hosting.
+This is a draft, not a launch announcement. See [local preview verification](releases/launch-preview.md) for what ran and which checks still block publication. Publish only after checking the candidate build and the links below. The existing [demo stack](../deploy/compose/docker-compose.yml) is for trusted local use, not public hosting.
 
 ## Product Hunt draft
 
