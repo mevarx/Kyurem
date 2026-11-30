@@ -95,6 +95,10 @@ go run ./gateway/cmd/kyurem validate --config config/kyurem.example.yaml
 
 References: [`config/kyurem.example.yaml`](config/kyurem.example.yaml), [`config/kyurem.compose.yaml`](config/kyurem.compose.yaml), [`docs/configuration.md`](docs/configuration.md), [`api/openapi.yaml`](api/openapi.yaml).
 
+## Deployment
+
+Use the [single-host deployment guide](docs/deployment.md) and [security boundaries](docs/security.md) rather than exposing the local demo stack.
+
 ## Agent activity sync
 
 The source checkout includes ten opt-in presets for reporting the last success or failure of a coding tool. These use the same manual CLI sender, not native vendor connections, and do not capture prompts or transcripts. See [agent activity integrations](docs/integrations.md) for setup and the support matrix.

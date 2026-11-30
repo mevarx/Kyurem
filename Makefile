@@ -50,6 +50,7 @@ validate: ## Validate the shipped configuration files
 	$(GO) run $(GATEWAY)/cmd/kyurem validate --config config/kyurem.example.yaml
 	$(GO) run $(GATEWAY)/cmd/kyurem validate --config config/kyurem.compose.yaml
 	$(GO) run $(GATEWAY)/cmd/kyurem validate --config config/kyurem.conformance.yaml
+	KYUREM_OPERATOR_TOKEN=fixture-operator KYUREM_MANAGEMENT_AUTH_TOKEN=fixture-management $(GO) run $(GATEWAY)/cmd/kyurem validate --config config/kyurem.production.example.yaml
 
 run-demo: ## Start the M1 demo (gateway + two agents) locally
 	bash demo/scenarios/m1-basic.sh

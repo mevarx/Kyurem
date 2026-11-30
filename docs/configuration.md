@@ -113,6 +113,8 @@ Span names, attributes, sampling and drop semantics are specified in
 
 ## Management API and pricing (M3)
 
+Set `management.require_auth: true` (`KYUREM_MANAGEMENT_REQUIRE_AUTH=true`) to require `management.auth_token` even when the listener binds to loopback. The [deployment example](deployment.md) enables it.
+
 The management API is a read-only, authenticated, versioned HTTP API under
 `/api/v1` on its own listener. It backs the dashboard and is described by
 `api/openapi.yaml`.

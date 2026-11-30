@@ -1,0 +1,43 @@
+# Single-host starting point; read docs/deployment.md before using it.
+# Supply distinct KYUREM_OPERATOR_TOKEN and KYUREM_MANAGEMENT_AUTH_TOKEN values.
+# Replace the public URL and upstream with addresses you control.
+listeners:
+  a2a:
+    addr: "127.0.0.1:8080"
+    public_base_url: "https://agents.example.invalid"
+    route_prefix: "/a2a"
+  admin:
+    addr: "127.0.0.1:8081"
+  mgmt:
+    addr: "127.0.0.1:8082"
+
+callers:
+  mode: required
+  bearer_tokens:
+    - name: operator
+      token_env: KYUREM_OPERATOR_TOKEN
+
+policy:
+  mode: enforce
+  default: deny
+  rules:
+    - name: operator-to-echo
+      caller: operator
+      callee: echo
+      effect: allow
+
+management:
+  enabled: true
+  require_auth: true
+  storage:
+    driver: memory
+    memory_capacity: 4096
+
+telemetry:
+  payload_capture: false
+
+agents:
+  - name: echo
+    upstreams:
+      - url: "http://127.0.0.1:9010"
+        binding: JSONRPC
