@@ -849,7 +849,7 @@ export interface components {
             verification_key?: string;
             verification_reason?: string;
             /**
-             * @description Circuit breaker state lands in M6.
+             * @description Worst circuit breaker state across the agent's upstreams (open, then half_open, then closed). unknown when no breaker state is available.
              * @enum {string}
              */
             breaker_state?: "closed" | "open" | "half_open" | "unknown";
