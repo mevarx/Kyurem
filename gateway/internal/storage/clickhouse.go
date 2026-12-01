@@ -18,10 +18,12 @@ import (
 )
 
 const (
-	// clickHouseTable is the trace table the OTel collector's ClickHouse
-	// exporter creates (`otel.otel_traces`). The table belongs to the
-	// collector, not to the gateway: the gateway only reads it back.
-	clickHouseTable = "otel.otel_traces"
+	// defaultClickHouseDatabase holds the trace table when none is configured.
+	defaultClickHouseDatabase = "otel"
+	// clickHouseTableName is the trace table the OTel collector's ClickHouse
+	// exporter creates. The table belongs to the collector, not to the
+	// gateway: the gateway only reads it back from the configured database.
+	clickHouseTableName = "otel_traces"
 	// defaultClickHouseTimeout bounds one query when no timeout is set.
 	defaultClickHouseTimeout = 10 * time.Second
 	// maxClickHouseErrorBody bounds the response body copied into an
@@ -127,7 +129,7 @@ func NewClickHouseStore(opts ClickHouseOptions) (*ClickHouseStore, error) {
 
 // Spans returns the spans matching the query, oldest first.
 func (s *ClickHouseStore) Spans(ctx context.Context, q SpanQuery) ([]telemetry.SpanRecord, error) {
-	statement := buildSpanQuery(q)
+	statement := buildSpanQuery(q, s.database)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.requestURL(q), strings.NewReader(statement))
 	if err != nil {
 		return nil, fmt.Errorf("storage: build clickhouse request: %w", err)
@@ -211,10 +213,10 @@ func (s *ClickHouseStore) errorBody(r io.Reader) string {
 // literal. The trace id is caller-supplied and is inlined as an escaped
 // literal: single quotes and backslashes are escaped, so a trace id can
 // never terminate the literal and change the statement.
-func buildSpanQuery(q SpanQuery) string {
+func buildSpanQuery(q SpanQuery, database string) string {
 	var b strings.Builder
 	b.WriteString("SELECT Timestamp, TraceId, SpanId, ParentSpanId, SpanName, SpanKind, ServiceName, ResourceAttributes, SpanAttributes, Duration, StatusCode, StatusMessage, Events\n")
-	b.WriteString("FROM " + clickHouseTable + "\n")
+	b.WriteString("FROM " + clickHouseTableRef(database) + "\n")
 	b.WriteString("WHERE Timestamp >= {from:DateTime64(9, 'UTC')} AND Timestamp < {to:DateTime64(9, 'UTC')}\n")
 	if q.TraceID != "" {
 		b.WriteString("AND TraceId = '" + escapeClickHouseLiteral(q.TraceID) + "'\n")
@@ -225,6 +227,27 @@ func buildSpanQuery(q SpanQuery) string {
 	}
 	b.WriteString("FORMAT JSONEachRow")
 	return b.String()
+}
+
+// clickHouseTableRef returns the database-qualified trace table. An empty
+// database falls back to the default. Names that are not plain identifiers
+// are backtick-quoted so a configured name can never alter the statement.
+func clickHouseTableRef(database string) string {
+	database = strings.TrimSpace(database)
+	if database == "" {
+		database = defaultClickHouseDatabase
+	}
+	plain := true
+	for _, r := range database {
+		if !(r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			plain = false
+			break
+		}
+	}
+	if !plain {
+		database = "`" + strings.NewReplacer(`\`, `\\`, "`", "\\`").Replace(database) + "`"
+	}
+	return database + "." + clickHouseTableName
 }
 
 // escapeClickHouseLiteral escapes a string for use inside a single

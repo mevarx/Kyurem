@@ -147,7 +147,7 @@
 
   --foreground: #20212b;
   --muted-foreground: #63677b;
-  --text-subtle: #8a8d9e;
+  --text-subtle: #666a7d;
 
   --primary: #6953d9;
   --primary-foreground: #ffffff;
@@ -169,15 +169,15 @@
   --warning-foreground: #92400e;
   --warning-bg: rgb(146 64 14 / 12%);
   --warning-border: rgb(146 64 14 / 25%);
-  --danger: #be123c;
-  --danger-bg: rgb(190 18 60 / 12%);
-  --danger-border: rgb(190 18 60 / 25%);
+  --danger: #9f1239;
+  --danger-bg: rgb(159 18 57 / 12%);
+  --danger-border: rgb(159 18 57 / 25%);
   --info: #0369a1;
   --info-foreground: #0369a1;
   --info-bg: rgb(3 105 161 / 12%);
   --info-border: rgb(3 105 161 / 25%);
-  --destructive: #be123c;
-  --destructive-foreground: #be123c;
+  --destructive: #9f1239;
+  --destructive-foreground: #9f1239;
 
   --chart-1: #7961e8;
   --chart-2: #16b9b3;

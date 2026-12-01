@@ -393,6 +393,9 @@ func (s *Server) mgmtHandler() http.Handler {
 		IntegrationTokens: s.integrationTokens,
 		Logger:            s.logger,
 		Uptime:            s.started,
+		BreakerState:      s.proxy.BreakerState,
+		Healthy:           s.healthy.Load,
+		Ready:             s.ready.Load,
 	})
 }
 

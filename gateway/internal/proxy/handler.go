@@ -112,6 +112,16 @@ func WithFailureHandling(settings config.FailureHandling) Option {
 	}
 }
 
+// BreakerState reports the circuit breaker state ("closed", "open",
+// "half_open") for an upstream URL, or "unknown" when failure handling is not
+// installed.
+func (h *Handler) BreakerState(upstream string) string {
+	if h == nil || h.failureMgr == nil {
+		return "unknown"
+	}
+	return h.failureMgr.BreakerState(upstream)
+}
+
 // route binds a listen-path prefix to its registry entry.
 type route struct {
 	raw   string // configured path (canonical case, used for URLs)

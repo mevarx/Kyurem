@@ -18,7 +18,7 @@ import { SpanTree } from "../components/SpanTree";
 import { SpanWaterfall } from "../components/SpanWaterfall";
 import { StatusBadge } from "../components/StatusBadge";
 import { TableSkeleton } from "../components/Skeleton";
-import { formatCost, formatDateTime, formatDuration, formatNumber } from "../lib/format";
+import { formatCost, formatDateTime, formatDuration, formatNumber, formatTokens } from "../lib/format";
 import { taskStatusTone } from "../lib/status";
 
 /** Disclosure header row: reads like the card header, keyboard-focusable, marker hidden. */
@@ -146,19 +146,12 @@ export function TaskDetail() {
         </div>
         <div className="stat-card">
           <span className="stat-label">Tokens</span>
-          <span className="stat-value mono">{task.tokens_known ? "known" : "unknown"}</span>
+          <span className="stat-value mono">{tokenSummary(task)}</span>
         </div>
       </section>
 
-
       <div className="flex flex-wrap gap-2" aria-label="Task meta">
         <DetailTag>{task.root_caller ?? "unknown"}</DetailTag>
-        <DetailTag>
-          <span className="mono">{formatDuration(task.duration_ms)}</span>
-        </DetailTag>
-        <DetailTag>
-          <span className="mono">{formatCost(task.cost_usd)}</span>
-        </DetailTag>
         {bottleneck ? (
           <DetailTag color="var(--warning)">
             bottleneck: {bottleneck.name} ·{" "}
@@ -245,6 +238,16 @@ export function TaskDetail() {
       </DashboardCard>
     </div>
   );
+}
+
+/** Input/output token totals; "unknown" unless upstream telemetry reported usage. */
+function tokenSummary(task: {
+  tokens_known: boolean;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+}): string {
+  if (!task.tokens_known || task.input_tokens == null || task.output_tokens == null) return "unknown";
+  return `${formatTokens(task.input_tokens)} in / ${formatTokens(task.output_tokens)} out`;
 }
 
 function BackLink() {

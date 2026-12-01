@@ -312,6 +312,10 @@ func TestTasksInvalidParameters(t *testing.T) {
 		{"bad to", "/api/v1/tasks?to=13x"},
 		{"bad min cost", "/api/v1/tasks?min_cost_usd=cheap"},
 		{"bad max cost", "/api/v1/tasks?max_cost_usd=expensive"},
+		{"nan min cost", "/api/v1/tasks?min_cost_usd=NaN"},
+		{"infinite max cost", "/api/v1/tasks?max_cost_usd=Inf"},
+		{"negative min cost", "/api/v1/tasks?min_cost_usd=-1"},
+		{"overflowing relative window", "/api/v1/tasks?from=999999999w"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,8 +1,8 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ArrowUpRight, Clock3, Coins, Layers3, ShieldAlert, type LucideIcon } from "lucide-react";
 import "./overview.css";
-import { LIVE_REFETCH_INTERVAL_MS, useCosts, useOverview, useSettings, useTasks } from "../api/hooks";
+import { LIVE_REFETCH_INTERVAL_MS, useCosts, useOverview, useTasks } from "../api/hooks";
 import type { Overview as OverviewData } from "../api/types";
 import {
   DashboardCard,
@@ -12,20 +12,20 @@ import {
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { LatencyHistogram } from "../components/latency-histogram";
-import { SinceYouLeft } from "../components/since-you-left";
 import { Sparkline } from "../components/Sparkline";
 import { OverviewSkeleton } from "../components/Skeleton";
 import { StatusBadge } from "../components/StatusBadge";
 import { TrafficChart } from "../components/TrafficChart";
 import { TimeRangePicker } from "../components/TimeRangePicker";
 import { useCountUp } from "../lib/useCountUp";
-import { formatCost, formatDateTime, formatDuration, formatNumber, formatPercent, formatTime, formatTokens, formatUptime } from "../lib/format";
+import { formatCost, formatDateTime, formatDuration, formatNumber, formatPercent, formatTime, formatTokens } from "../lib/format";
 import { taskStatusTone } from "../lib/status";
-import { DEFAULT_TIME_RANGE, toApiWindow, type TimeRange } from "../lib/time";
+import { toApiWindow, type TimeRange } from "../lib/time";
+import { useUrlTimeRange } from "../lib/useUrlFilters";
 
 /** Dashboard landing page: headline KPIs, throughput and recent failures. */
 export function Overview() {
-  const [range, setRange] = useState<TimeRange>(DEFAULT_TIME_RANGE);
+  const [range, setRange] = useUrlTimeRange();
   const query = useOverview(toApiWindow(range), { refetchInterval: LIVE_REFETCH_INTERVAL_MS });
   const data = query.data;
   const costs = useCosts(toApiWindow(range), "agent");
@@ -64,10 +64,6 @@ export function Overview() {
     return { bins, binSize };
   }, [recentDurations.data]);
 
-  const successSeries = useMemo(
-    () => taskChart.map((b) => (b.total === 0 ? 0 : (b.succeeded / b.total) * 100)),
-    [taskChart],
-  );
   const failedSeries = useMemo(() => taskChart.map((b) => b.failed), [taskChart]);
   const errorRateSeries = useMemo(
     () => taskChart.map((b) => (b.total === 0 ? 0 : (b.failed / b.total) * 100)),
@@ -123,7 +119,6 @@ export function Overview() {
     <div className="page overview-page">
       <PageHeader range={range} onRangeChange={setRange} />
 
-      <GatewayHealthStrip />
       {query.isError ? (
         <ErrorState title="Could not refresh overview" error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
@@ -299,7 +294,7 @@ export function Overview() {
         </DashboardCard>
       </div>
 
-      <div className="overview-panels">
+      <div className="overview-panels overview-panels-single">
         <LatencyHistogram
           className="overview-panel-main h-full min-w-0 max-w-none"
           bins={latencyBins.bins}
@@ -307,23 +302,6 @@ export function Overview() {
           caption={`Bucketed client-side from the latest ${recentDurations.data?.items.length ?? 0} task durations · markers are window p50/p95`}
           markerValues={[overview?.p50_task_duration_ms ?? 0, overview?.p95_task_duration_ms ?? 0]}
           title="Task latency"
-        />
-        <SinceYouLeft
-          className="overview-panel-side h-full min-w-0 max-w-none"
-          metrics={[
-            { id: "requests", label: "Requests", good: "up", format: (v) => formatNumber(Math.round(v)), series: { visit: throughputTotals } },
-            { id: "success", label: "Success rate", good: "up", format: (v) => `${v.toFixed(1)}%`, series: { visit: successSeries } },
-            { id: "failed", label: "Failed tasks", good: "down", format: (v) => formatNumber(Math.round(v)), series: { visit: failedSeries } },
-            { id: "spend", label: "Spend (USD)", good: "down", format: (v) => formatCost(v), series: { visit: spendSeries } },
-          ]}
-          periods={[
-            {
-              id: "visit",
-              label: "This window",
-              caption: "Compare the start and end of this window",
-            },
-          ]}
-          title="Window comparison"
         />
       </div>
     </div>
@@ -368,60 +346,6 @@ const DeltaPill = memo(function DeltaPill({
     </span>
   );
 });
-
-/**
- * One-line gateway posture strip: reachability, version, uptime, storage
- * driver and telemetry export state. Renders placeholders while settings
- * load and only marks the gateway unreachable when the request failed.
- */
-function GatewayHealthStrip() {
-  const query = useSettings();
-  const settings = query.data;
-
-  return (
-    <section
-      aria-label="Gateway health"
-      className="overview-health flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
-    >
-      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-        Gateway
-      </span>
-      {query.isError ? (
-        <StatusBadge label="gateway unreachable" tone="bad" />
-      ) : !settings ? (
-        <>
-          <StatusBadge label="checking gateway" tone="neutral" />
-          <span aria-hidden="true" className="h-3 w-28 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-          <span aria-hidden="true" className="h-3 w-16 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-          <span aria-hidden="true" className="h-3 w-24 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-          <span aria-hidden="true" className="h-3 w-20 animate-pulse rounded bg-muted motion-reduce:animate-none" />
-        </>
-      ) : (
-        <>
-          <StatusBadge label="gateway reachable" tone="good" />
-          <DetailTag>v{settings.version}</DetailTag>
-          {settings.uptime_seconds != null ? (
-            <span className="text-muted-foreground">
-              uptime{" "}
-              <span className="mono text-foreground">{formatUptime(settings.uptime_seconds)}</span>
-            </span>
-          ) : null}
-          <span className="text-muted-foreground">
-            storage{" "}
-            <span className="mono text-foreground">{settings.storage.driver}</span>
-          </span>
-          <span className="flex items-center gap-2 text-muted-foreground">
-            telemetry
-            <StatusBadge
-              label={settings.telemetry.exporting ? "on" : "off"}
-              tone={settings.telemetry.exporting ? "good" : "warn"}
-            />
-          </span>
-        </>
-      )}
-    </section>
-  );
-}
 
 function KpiCard({
   label, icon: Icon, value, numeric, format, pill, hint, sparkValues, sparkStroke,

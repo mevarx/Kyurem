@@ -68,6 +68,7 @@ func (t *failureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		if retrying && hasRequestBody(req) {
 			body, err := req.GetBody()
 			if err != nil {
+				t.manager.Release(target.key, probe)
 				lastError = err
 				break
 			}
@@ -102,6 +103,7 @@ func (t *failureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 			continue
 		}
 		if req.Context().Err() != nil {
+			t.manager.Release(target.key, probe)
 			return nil, err
 		}
 		t.manager.Complete(target.key, probe, false)

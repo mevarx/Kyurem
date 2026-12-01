@@ -45,7 +45,9 @@ const DONUT_COLORS = [
   "var(--text-subtle)",
 ];
 
-const MONTHLY_BUDGET_USD = Number(import.meta.env.VITE_KYUREM_MONTHLY_BUDGET_USD ?? 500);
+const CONFIGURED_BUDGET = import.meta.env.VITE_KYUREM_MONTHLY_BUDGET_USD;
+const MONTHLY_BUDGET_USD = Number(CONFIGURED_BUDGET ?? 500);
+const BUDGET_TITLE = CONFIGURED_BUDGET ? "Monthly budget" : "Monthly budget (example $500 limit)";
 
 /** Cost and token report with grouping and CSV export. */
 export function Costs() {
@@ -222,7 +224,7 @@ export function Costs() {
             daily={dailySpend.values}
             limit={MONTHLY_BUDGET_USD}
             periodStart={dailySpend.start}
-            title="Monthly budget"
+            title={BUDGET_TITLE}
             unit="$"
             warnAt={0.8}
           />

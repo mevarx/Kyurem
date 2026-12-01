@@ -70,6 +70,13 @@ type Deps struct {
 	Now func() time.Time
 	// Uptime is the process start time used for the uptime_seconds field.
 	Uptime time.Time
+	// BreakerState reports the circuit breaker state of one upstream URL
+	// ("closed", "open", "half_open"). When nil, breaker state is "unknown".
+	BreakerState func(upstream string) string
+	// Healthy and Ready back /healthz and /readyz. When nil the probe is
+	// always successful (tests and embedders that manage no lifecycle).
+	Healthy func() bool
+	Ready   func() bool
 }
 
 // server holds the normalized dependencies and the handlers.
@@ -194,14 +201,43 @@ type healthResponse struct {
 
 // handleHealthz is the liveness probe.
 func (s *server) handleHealthz(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Healthy != nil && !s.deps.Healthy() {
+		writeJSON(w, http.StatusServiceUnavailable, healthResponse{Status: "shutting down"})
+		return
+	}
 	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
 }
 
 // handleReadyz is the readiness probe; it also reports how many agents are
 // registered.
 func (s *server) handleReadyz(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Ready != nil && !s.deps.Ready() {
+		writeJSON(w, http.StatusServiceUnavailable, healthResponse{Status: "not ready"})
+		return
+	}
 	n := s.agentCount()
 	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Agents: &n})
+}
+
+// breakerState folds the per-upstream breaker states into one value: open
+// wins over half_open, which wins over closed.
+func (s *server) breakerState(upstreams []string) string {
+	if s.deps.BreakerState == nil || len(upstreams) == 0 {
+		return "unknown"
+	}
+	state := "closed"
+	for _, u := range upstreams {
+		switch s.deps.BreakerState(u) {
+		case "open":
+			return "open"
+		case "half_open":
+			state = "half_open"
+		case "closed":
+		default:
+			return "unknown"
+		}
+	}
+	return state
 }
 
 // agentCount is the number of registered agents (0 without a registry).
@@ -614,7 +650,9 @@ type AgentInfo struct {
 	VerificationKey string `json:"verification_key,omitempty"`
 	// VerificationReason explains the status in one sentence.
 	VerificationReason string `json:"verification_reason,omitempty"`
-	// BreakerState is "unknown" until the circuit breaker lands (M6).
+	// BreakerState is the worst circuit breaker state across the agent's
+	// upstreams (open, then half_open, then closed), or "unknown" when the
+	// gateway reports no breaker state.
 	BreakerState string     `json:"breaker_state"`
 	LastSeen     *time.Time `json:"last_seen"`
 	Spans        int        `json:"spans"`
@@ -657,6 +695,7 @@ func (s *server) agentInfo(e *registry.Entry, st storage.AgentStats) AgentInfo {
 	for _, u := range e.Upstreams {
 		info.Upstreams = append(info.Upstreams, u.URL)
 	}
+	info.BreakerState = s.breakerState(info.Upstreams)
 	s.applyCardSnapshot(&info, e)
 	return info
 }

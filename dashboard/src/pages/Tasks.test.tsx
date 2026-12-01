@@ -121,3 +121,41 @@ describe("task pagination regressions", () => {
     expect(screen.getByRole("link", { name: "task-42" })).toBeInTheDocument();
   });
 });
+
+describe("task URL filter persistence", () => {
+  it("hydrates filters and page from URL search params and debounces text search", async () => {
+    vi.useFakeTimers();
+    try {
+      mockTasks([task], 120);
+      render(
+        <MemoryRouter initialEntries={["/tasks?range=7d&status=failed&agent=planner&page=2"]}>
+          <Tasks />
+        </MemoryRouter>,
+      );
+
+      expect(mockedUseTasks).toHaveBeenCalledWith(
+        expect.objectContaining({
+          from: "7d",
+          status: "failed",
+          agent: "planner",
+          offset: 50,
+        }),
+        expect.any(Object),
+      );
+      expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+
+      const searchInput = screen.getByLabelText("Task id");
+      fireEvent.change(searchInput, { target: { value: "task-99" } });
+      // Before debounce expires, the API query still has no task_id.
+      expect(mockedUseTasks.mock.lastCall?.[0].task_id).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(300);
+      expect(mockedUseTasks.mock.lastCall?.[0]).toMatchObject({
+        task_id: "task-99",
+        offset: 0,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

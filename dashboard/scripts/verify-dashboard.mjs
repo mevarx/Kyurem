@@ -99,22 +99,32 @@ try {
     const require = createRequire(import.meta.url);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await goto('/');
+    const routes = [
+      ['/', 'article', 'Investigate'],
+      ['/tasks', 'th', 'Status'],
+      ['/tasks/task-0', 'article', 'Span events'],
+      ['/graph', 'h1', 'Agent graph'],
+      ['/costs', 'h1', 'Costs'],
+      ['/policy', 'h1', 'Policy'],
+      ['/agents', 'h1', 'Agents'],
+      ['/integrations', 'h2', 'Agent activity'],
+      ['/settings', 'label', 'API token'],
+    ];
     const findings = [];
-    for (const theme of ['dark', 'light']) {
-      await page.evaluate(value => localStorage.setItem('kyurem.theme', value), theme);
-      for (const [path, selector, text] of [
-        ['/', 'article', 'Investigate'], ['/tasks', 'th', 'Status'],
-        ['/tasks/task-0', 'article', 'Span events'], ['/integrations', 'h2', 'Agent activity'],
-        ['/settings', 'label', 'API token'],
-      ]) {
-        await goto(path);
-        await page.locator(selector).filter({ hasText: text }).first().waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await page.addScriptTag({ path: require.resolve('axe-core') });
-        const result = await page.evaluate(() => window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
-        const violations = result.violations.filter(rule => ['serious', 'critical'].includes(rule.impact));
-        for (const { id, nodes } of violations) findings.push({ theme, path, id, targets: nodes.map(n => ({ target: n.target, detail: n.failureSummary })) });
-        if (!violations.length) console.log(`PASS axe ${theme} ${path} (390px)`);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(value => localStorage.setItem('kyurem.theme', value), theme);
+        for (const [path, selector, text] of routes) {
+          await goto(path);
+          await page.locator(selector).filter({ hasText: text }).first().waitFor();
+          await page.evaluate(() => document.fonts.ready);
+          await page.addScriptTag({ path: require.resolve('axe-core') });
+          const result = await page.evaluate(() => window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+          const violations = result.violations.filter(rule => ['serious', 'critical'].includes(rule.impact));
+          for (const { id, nodes } of violations) findings.push({ width, theme, path, id, targets: nodes.map(n => ({ target: n.target, detail: n.failureSummary })) });
+          if (!violations.length) console.log(`PASS axe ${theme} ${path} (${width}px)`);
+        }
       }
     }
     assert.equal(findings.length, 0, JSON.stringify(findings, null, 2));
@@ -336,15 +346,9 @@ try {
 
     await goto('/policy');
     await page.getByLabel('Kind').selectOption('auth');
-    const reviewQueue = page.getByRole('region', { name: /Review queue/ });
-    await reviewQueue.waitFor({ state: 'visible' });
-    await reviewQueue.getByRole('button', { name: 'Edit' }).click();
-    await page.getByLabel('Edit before approving').waitFor();
-    await reviewQueue.getByRole('button', { name: 'Cancel' }).click();
-    await reviewQueue.getByRole('button', { name: 'Reject' }).click();
-    await visible('Queue clear');
-    await page.getByRole('button', { name: 'Reload queue' }).click();
-    console.log('PASS fixtures: policy decision filter and local review actions');
+    await page.getByRole('article', { name: 'Recent decisions' }).waitFor({ state: 'visible' });
+    await page.getByRole('article', { name: 'Policy rules' }).waitFor({ state: 'visible' });
+    console.log('PASS fixtures: policy decision filter and read-only audit log');
 
     await goto('/settings');
     const themeButtons = page.getByRole('button', { name: /theme.*switch to/i });

@@ -586,7 +586,10 @@ components:
         breaker_state:
           type: string
           enum: [closed, open, half_open, unknown]
-          description: Circuit breaker state lands in M6.
+          description: >-
+            Worst circuit breaker state across the agent's upstreams (open,
+            then half_open, then closed). unknown when no breaker state is
+            available.
         last_seen: { type: [string, "null"], format: date-time }
         spans: { type: integer }
         errors: { type: integer }

@@ -72,3 +72,47 @@ func TestInFlightCompletionCannotCloseOpenCircuit(t *testing.T) {
 		t.Fatal("in-flight success incorrectly closed the open circuit")
 	}
 }
+
+func TestReleaseFreesHalfOpenProbeWithoutVerdict(t *testing.T) {
+	m := New(config.FailureHandling{
+		MaxAttempts:    1,
+		CircuitBreaker: config.CircuitBreaker{FailureThreshold: 1, OpenDuration: config.Duration(10 * time.Millisecond)},
+	})
+	_, probe := m.Begin("upstream", "agent", false)
+	m.Complete("upstream", probe, false)
+	time.Sleep(15 * time.Millisecond)
+
+	allowed, probe := m.Begin("upstream", "agent", false)
+	if !allowed || !probe {
+		t.Fatal("breaker did not allow a half-open probe")
+	}
+	m.Release("upstream", probe)
+	allowed, probe = m.Begin("upstream", "agent", false)
+	if !allowed || !probe {
+		t.Fatal("released probe permit was not available to the next request")
+	}
+}
+
+func TestBreakerStateReportsLifecycle(t *testing.T) {
+	m := New(config.FailureHandling{
+		MaxAttempts:    1,
+		CircuitBreaker: config.CircuitBreaker{FailureThreshold: 1, OpenDuration: config.Duration(20 * time.Millisecond)},
+	})
+	if got := m.BreakerState("upstream"); got != "closed" {
+		t.Fatalf("untouched upstream state = %q, want closed", got)
+	}
+	_, probe := m.Begin("upstream", "agent", false)
+	m.Complete("upstream", probe, false)
+	if got := m.BreakerState("upstream"); got != "open" {
+		t.Fatalf("state after failure = %q, want open", got)
+	}
+	time.Sleep(25 * time.Millisecond)
+	_, probe = m.Begin("upstream", "agent", false)
+	if got := m.BreakerState("upstream"); got != "half_open" {
+		t.Fatalf("state with probe in flight = %q, want half_open", got)
+	}
+	m.Complete("upstream", probe, true)
+	if got := m.BreakerState("upstream"); got != "closed" {
+		t.Fatalf("state after successful probe = %q, want closed", got)
+	}
+}

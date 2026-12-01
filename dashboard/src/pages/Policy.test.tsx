@@ -9,35 +9,52 @@ vi.mock("../api/hooks", () => ({ useDecisions: vi.fn(), usePolicy: vi.fn() }));
 const mockedUseDecisions = vi.mocked(useDecisions);
 const mockedUsePolicy = vi.mocked(usePolicy);
 
-describe("Policy review actions", () => {
+describe("Policy page", () => {
   beforeEach(() => {
     mockedUsePolicy.mockReturnValue({
-      data: { mode: "warn", default: "deny", rules: [], callers: ["echo"], callees: ["upper"], matrix: [] },
+      data: {
+        mode: "warn",
+        default: "deny",
+        rules: [{ name: "allow-echo", caller: "echo", callee: "upper", skills: ["reverse"], effect: "allow" }],
+        callers: ["echo"],
+        callees: ["upper"],
+        matrix: [{ caller: "echo", callee: "upper", decision: "allow" }],
+      },
       isPending: false,
       isError: false,
     } as unknown as ReturnType<typeof usePolicy>);
     mockedUseDecisions.mockReturnValue({
-      data: { items: [{
-        timestamp: "2026-11-16T10:00:00Z",
-        kind: "auth",
-        caller: "echo",
-        callee: "upper",
-        decision: "deny",
-        reason: "fixture denied",
-      }], total: 1 },
+      data: {
+        items: [{
+          timestamp: "2026-11-16T10:00:00Z",
+          kind: "auth",
+          caller: "echo",
+          callee: "upper",
+          decision: "deny",
+          reason: "fixture denied",
+        }],
+        total: 1,
+      },
       isPending: false,
       isError: false,
     } as unknown as ReturnType<typeof useDecisions>);
   });
 
-  it("records and undoes the local approval acknowledgement from the button", () => {
+  it("renders read-only policy rules, matrix and audit log without local approval controls", () => {
     render(<MemoryRouter><Policy /></MemoryRouter>);
 
-    const card = screen.getByLabelText("Decision approval");
-    fireEvent.click(within(card).getByRole("button", { name: /Approve/ }));
-    expect(within(card).getByText(/Marked approved locally/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Policy summary")).toBeInTheDocument();
+    expect(within(screen.getByRole("article", { name: "Policy rules" })).getAllByText("allow-echo")[0]).toBeInTheDocument();
+    expect(screen.getByLabelText("Caller by callee matrix")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Recent decisions")).getByText(/fixture denied/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Decision review queue")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Decision approval")).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(within(card).getByRole("button", { name: "Undo decision" }));
-    expect(within(card).queryByText(/Marked approved locally/)).not.toBeInTheDocument();
+  it("filters decisions by kind", () => {
+    render(<MemoryRouter><Policy /></MemoryRouter>);
+
+    fireEvent.change(screen.getByLabelText("Kind"), { target: { value: "auth" } });
+    expect(mockedUseDecisions).toHaveBeenLastCalledWith("auth", 100);
   });
 });

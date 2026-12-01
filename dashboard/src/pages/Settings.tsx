@@ -133,6 +133,58 @@ export function Settings() {
         ) : null}
       </DashboardCard>
 
+      <DashboardCard aria-label="Dashboard preferences">
+        <DetailHeader title="Dashboard" subtitle="Appearance and API credentials" />
+        <dl className="detail-grid">
+          <div>
+            <dt>API base URL</dt>
+            <dd>
+              <code>{getApiBaseUrl()}</code>
+            </dd>
+          </div>
+        </dl>
+
+        <div className="field">
+          <label htmlFor="api-token">API token</label>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              id="api-token"
+              type={tokenVisible ? "text" : "password"}
+              autoComplete="off"
+              placeholder="Bearer token for the management API"
+              value={token}
+              style={{ flex: 1, minWidth: 0 }}
+              onChange={(event) => {
+                setToken(event.target.value);
+                setTokenSaved(false);
+              }}
+            />
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={tokenVisible ? "Hide token" : "Show token"}
+              aria-pressed={tokenVisible}
+              title={tokenVisible ? "Hide token" : "Show token"}
+              onClick={() => setTokenVisible((visible) => !visible)}
+            >
+              {tokenVisible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
+            </button>
+          </div>
+          <p className="field-hint">
+            Kept until you reload or close this page. Leave empty when the gateway runs unauthenticated on loopback.
+          </p>
+        </div>
+        <div className="button-row">
+          <button type="button" className="button button-primary" onClick={saveToken}>
+            Save token
+          </button>
+          <button type="button" className="button" onClick={clearToken}>
+            Clear token
+          </button>
+          {tokenSaved ? <span className="muted">Token saved.</span> : null}
+        </div>
+      </DashboardCard>
+
       {settings ? (
         <>
           <DashboardCard aria-label="Telemetry">
@@ -217,59 +269,6 @@ export function Settings() {
           </DashboardCard>
         </>
       ) : null}
-
-      <DashboardCard aria-label="Dashboard preferences">
-        <DetailHeader title="Dashboard" subtitle="Appearance and API credentials" />
-        <dl className="detail-grid">
-          <div>
-            <dt>API base URL</dt>
-            <dd>
-              <code>{getApiBaseUrl()}</code>
-            </dd>
-          </div>
-        </dl>
-
-        <div className="field">
-          <label htmlFor="api-token">API token</label>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <input
-              id="api-token"
-              type={tokenVisible ? "text" : "password"}
-              autoComplete="off"
-              placeholder="Bearer token for the management API"
-              value={token}
-              style={{ flex: 1, minWidth: 0 }}
-              onChange={(event) => {
-                setToken(event.target.value);
-                setTokenSaved(false);
-              }}
-            />
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={tokenVisible ? "Hide token" : "Show token"}
-              aria-pressed={tokenVisible}
-              title={tokenVisible ? "Hide token" : "Show token"}
-              onClick={() => setTokenVisible((visible) => !visible)}
-            >
-              {tokenVisible ? <EyeOffIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
-            </button>
-          </div>
-          <p className="field-hint">
-            Kept until you reload or close this page. Leave empty when the gateway runs unauthenticated on loopback.
-          </p>
-        </div>
-        <div className="button-row">
-          <button type="button" className="button button-primary" onClick={saveToken}>
-            Save token
-          </button>
-          <button type="button" className="button" onClick={clearToken}>
-            Clear token
-          </button>
-          {tokenSaved ? <span className="muted">Token saved.</span> : null}
-        </div>
-
-      </DashboardCard>
 
       <DashboardCard aria-label="Keyboard shortcuts">
         <DetailHeader title="Keyboard shortcuts" subtitle="Command menu and shortcut panel" />

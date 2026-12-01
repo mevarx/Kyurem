@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Clipboard } from "lucide-react";
 import { LIVE_REFETCH_INTERVAL_MS, useIntegrations } from "../api/hooks";
 import type { Integration } from "../api/types";
@@ -23,6 +23,7 @@ export function Integrations() {
     <div className="page integrations-page">
       <header className="page-header">
         <div className="page-title-pair">
+          <span className="page-kicker">Manage</span>
           <h1>Integrations</h1>
           <p className="page-subtitle">See the last activity reported by your coding tools.</p>
         </div>
@@ -58,6 +59,21 @@ export function Integrations() {
 
 function IntegrationRow({ item }: { item: Integration }) {
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
+  const scheduleReset = () => {
+    if (resetTimerRef.current !== null) clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = setTimeout(() => {
+      setCopyStatus("idle");
+      resetTimerRef.current = null;
+    }, 2000);
+  };
   const badge = !item.configured ? <StatusBadge label="Not configured" tone="neutral" />
     : item.last_outcome === "ok" ? <StatusBadge label="Last sync succeeded" tone="good" />
     : item.last_outcome === "error" ? <StatusBadge label="Last run reported an error" tone="bad" />
@@ -87,8 +103,10 @@ function IntegrationRow({ item }: { item: Integration }) {
             try {
               await navigator.clipboard.writeText(command);
               setCopyStatus("copied");
+              scheduleReset();
             } catch {
               setCopyStatus("failed");
+              scheduleReset();
             }
           }}>
             {copyStatus === "copied" ? <Check size={14} aria-hidden="true" /> : <Clipboard size={14} aria-hidden="true" />}

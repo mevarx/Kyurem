@@ -332,7 +332,7 @@ func TestClickHouseStoreReportsHTTPError(t *testing.T) {
 
 func TestBuildSpanQuery(t *testing.T) {
 	t.Run("without trace filter", func(t *testing.T) {
-		got := buildSpanQuery(SpanQuery{})
+		got := buildSpanQuery(SpanQuery{}, "otel")
 		if strings.Contains(got, "TraceId =") {
 			t.Errorf("unexpected trace filter: %s", got)
 		}
@@ -354,7 +354,7 @@ func TestBuildSpanQuery(t *testing.T) {
 	})
 
 	t.Run("with trace filter", func(t *testing.T) {
-		got := buildSpanQuery(SpanQuery{TraceID: "4bf92f3577b34da6a3ce929d0e0e4736"})
+		got := buildSpanQuery(SpanQuery{TraceID: "4bf92f3577b34da6a3ce929d0e0e4736"}, "otel")
 		if !strings.Contains(got, "AND TraceId = '4bf92f3577b34da6a3ce929d0e0e4736'") {
 			t.Errorf("missing trace filter: %s", got)
 		}
@@ -364,14 +364,14 @@ func TestBuildSpanQuery(t *testing.T) {
 	})
 
 	t.Run("with limit", func(t *testing.T) {
-		got := buildSpanQuery(SpanQuery{Limit: 50})
+		got := buildSpanQuery(SpanQuery{Limit: 50}, "otel")
 		if !strings.Contains(got, "LIMIT {n:UInt64}") {
 			t.Errorf("missing limit: %s", got)
 		}
 	})
 
 	t.Run("escapes a quote in the trace id", func(t *testing.T) {
-		got := buildSpanQuery(SpanQuery{TraceID: "abc' OR 1=1 --"})
+		got := buildSpanQuery(SpanQuery{TraceID: "abc' OR 1=1 --"}, "otel")
 		want := `AND TraceId = 'abc\' OR 1=1 --'`
 		if !strings.Contains(got, want) {
 			t.Errorf("trace id is not escaped: %s", got)
@@ -384,9 +384,33 @@ func TestBuildSpanQuery(t *testing.T) {
 	})
 
 	t.Run("escapes a backslash in the trace id", func(t *testing.T) {
-		got := buildSpanQuery(SpanQuery{TraceID: `a\b`})
+		got := buildSpanQuery(SpanQuery{TraceID: `a\b`}, "otel")
 		if !strings.Contains(got, `AND TraceId = 'a\\b'`) {
 			t.Errorf("backslash is not escaped: %s", got)
+		}
+	})
+
+	t.Run("uses the configured database", func(t *testing.T) {
+		got := buildSpanQuery(SpanQuery{}, "analytics")
+		if !strings.Contains(got, "FROM analytics.otel_traces") {
+			t.Errorf("configured database not used: %s", got)
+		}
+		if strings.Contains(got, "FROM otel.otel_traces") {
+			t.Errorf("hardcoded database still used: %s", got)
+		}
+	})
+
+	t.Run("defaults an empty database to otel", func(t *testing.T) {
+		got := buildSpanQuery(SpanQuery{}, "")
+		if !strings.Contains(got, "FROM otel.otel_traces") {
+			t.Errorf("default database not used: %s", got)
+		}
+	})
+
+	t.Run("quotes a database that is not a plain identifier", func(t *testing.T) {
+		got := buildSpanQuery(SpanQuery{}, "a-b`; DROP")
+		if !strings.Contains(got, "FROM `a-b\\`; DROP`.otel_traces") {
+			t.Errorf("database identifier is not quoted: %s", got)
 		}
 	})
 }

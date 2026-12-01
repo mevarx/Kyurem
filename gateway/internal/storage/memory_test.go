@@ -345,3 +345,28 @@ func TestMemoryStoreConcurrentAccess(t *testing.T) {
 		t.Fatalf("Len() = %d, want %d after %d writes", got, capacity, writers*perWrite)
 	}
 }
+
+// TestMemoryStoreOwnsSpanEvents checks that span events are copied on the way
+// in and out, so neither the caller nor a reader can mutate stored events.
+func TestMemoryStoreOwnsSpanEvents(t *testing.T) {
+	s := NewMemoryStore(4)
+	rec := memRec("trace-e", "span-e", 0, nil)
+	rec.Events = []telemetry.SpanEvent{{Name: "kyurem.retry", Time: memBase, Attributes: map[string]string{"kyurem.attempt": "2"}}}
+	s.AcceptSpan(rec)
+
+	rec.Events[0].Name = "mutated"
+	rec.Events[0].Attributes["kyurem.attempt"] = "mutated"
+
+	got, err := s.Spans(context.Background(), SpanQuery{})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("Spans() = %d spans, %v", len(got), err)
+	}
+	if got[0].Events[0].Name != "kyurem.retry" || got[0].Events[0].Attributes["kyurem.attempt"] != "2" {
+		t.Fatalf("store aliased the caller's events: %+v", got[0].Events[0])
+	}
+	got[0].Events[0].Attributes["kyurem.attempt"] = "tampered"
+	again, _ := s.Spans(context.Background(), SpanQuery{})
+	if again[0].Events[0].Attributes["kyurem.attempt"] != "2" {
+		t.Fatalf("reader mutated stored events: %+v", again[0].Events[0])
+	}
+}

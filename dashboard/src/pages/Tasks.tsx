@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { LIVE_REFETCH_INTERVAL_MS, useTasks } from "../api/hooks";
@@ -16,7 +16,13 @@ import { StatusBadge } from "../components/StatusBadge";
 import { TimeRangePicker } from "../components/TimeRangePicker";
 import { formatCost, formatDateTime, formatDuration, formatNumber } from "../lib/format";
 import { taskStatusTone } from "../lib/status";
-import { DEFAULT_TIME_RANGE, toApiWindow, type TimeRange } from "../lib/time";
+import { toApiWindow, type TimeRange } from "../lib/time";
+import {
+  setOrDelete,
+  useDebouncedValue,
+  useUrlFilters,
+  useUrlTimeRange,
+} from "../lib/useUrlFilters";
 
 const PAGE_SIZE = 50;
 
@@ -30,12 +36,53 @@ const STATUS_OPTIONS: Array<{ value: TaskStatus | ""; label: string }> = [
 /** Searchable, filterable and paginated list of tasks. */
 export function Tasks() {
   const navigate = useNavigate();
-  const [range, setRange] = useState<TimeRange>(DEFAULT_TIME_RANGE);
-  const [taskId, setTaskId] = useState("");
-  const [status, setStatus] = useState<TaskStatus | "">("");
-  const [agent, setAgent] = useState("");
-  const [page, setPage] = useState(0);
+  const { params, update } = useUrlFilters();
+  const [range, setUrlRange] = useUrlTimeRange();
+  const statusParam = params.get("status");
+  const status: TaskStatus | "" = STATUS_OPTIONS.some((option) => option.value === statusParam)
+    ? ((statusParam ?? "") as TaskStatus | "")
+    : "";
+  const pageParam = Number(params.get("page") ?? "1");
+  const page = Number.isInteger(pageParam) && pageParam >= 1 ? pageParam - 1 : 0;
+  // Free-text filters live in local state so typing stays responsive; the
+  // debounced values drive the query and are mirrored into the URL.
+  const [taskIdInput, setTaskIdInput] = useState(params.get("task_id") ?? "");
+  const [agentInput, setAgentInput] = useState(params.get("agent") ?? "");
+  const taskId = useDebouncedValue(taskIdInput);
+  const agent = useDebouncedValue(agentInput);
   const [drawerTask, setDrawerTask] = useState<Task | null>(null);
+  // When a debounced text filter just changed, reset to page 0 immediately on
+  // this render so we don't issue a stale query for the old page before the
+  // URL sync effect clears `?page=`.
+  const pendingUrlReset =
+    taskId.trim() !== (params.get("task_id") ?? "") ||
+    agent.trim() !== (params.get("agent") ?? "");
+  const effectivePage = pendingUrlReset ? 0 : page;
+
+  useEffect(() => {
+    update((next) => {
+      const taskIdChanged = (next.get("task_id") ?? "") !== taskId.trim();
+      const agentChanged = (next.get("agent") ?? "") !== agent.trim();
+      if (!taskIdChanged && !agentChanged) return;
+      setOrDelete(next, "task_id", taskId.trim());
+      setOrDelete(next, "agent", agent.trim());
+      next.delete("page");
+    });
+  }, [taskId, agent, update]);
+
+  const setPage = useCallback(
+    (nextPage: number) => update((next) => setOrDelete(next, "page", nextPage > 0 ? String(nextPage + 1) : "")),
+    [update],
+  );
+  const setStatus = (value: TaskStatus | "") =>
+    update((next) => {
+      setOrDelete(next, "status", value);
+      next.delete("page");
+    });
+  const setRange = (value: TimeRange) => {
+    setUrlRange(value);
+    update((next) => next.delete("page"));
+  };
 
   const apiWindow = toApiWindow(range);
   const query = useTasks(
@@ -46,7 +93,7 @@ export function Tasks() {
       agent: agent.trim() === "" ? undefined : agent.trim(),
       task_id: taskId.trim() === "" ? undefined : taskId.trim(),
       limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
+      offset: effectivePage * PAGE_SIZE,
     },
     { refetchInterval: LIVE_REFETCH_INTERVAL_MS },
   );
@@ -54,29 +101,43 @@ export function Tasks() {
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   const total = query.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const lastPage = pageCount - 1;
   // A live refresh can remove the last page. Re-query the last valid page
-  // before rendering an empty table or an impossible page count.
-  if (query.data && !query.isPending && !query.isError && page >= pageCount) {
-    setPage(pageCount - 1);
-  }
+  // instead of rendering an empty table or an impossible page count.
+  const pageOutOfRange = Boolean(query.data) && !query.isPending && !query.isError && effectivePage > lastPage;
+  useEffect(() => {
+    if (pageOutOfRange) setPage(lastPage);
+  }, [pageOutOfRange, lastPage, setPage]);
+  const shownPage = Math.min(effectivePage, lastPage);
   const maxDuration = useMemo(
     () => rows.reduce((m, t) => Math.max(m, t.duration_ms ?? 0), 0),
     [rows],
   );
 
+  const clearTaskId = () => {
+    setTaskIdInput("");
+    update((next) => {
+      next.delete("task_id");
+      next.delete("page");
+    });
+  };
+  const clearAgent = () => {
+    setAgentInput("");
+    update((next) => {
+      next.delete("agent");
+      next.delete("page");
+    });
+  };
   const activeChips: Array<{ key: string; label: React.ReactNode; clear: () => void }> = [];
-  if (taskId.trim() !== "") {
+  if (taskIdInput.trim() !== "") {
     activeChips.push({
       key: "task",
       label: (
         <>
-          Task <strong>{taskId.trim()}</strong>
+          Task <strong>{taskIdInput.trim()}</strong>
         </>
       ),
-      clear: () => {
-        setTaskId("");
-        setPage(0);
-      },
+      clear: clearTaskId,
     });
   }
   if (status !== "") {
@@ -87,24 +148,18 @@ export function Tasks() {
           Status <strong>{status}</strong>
         </>
       ),
-      clear: () => {
-        setStatus("");
-        setPage(0);
-      },
+      clear: () => setStatus(""),
     });
   }
-  if (agent.trim() !== "") {
+  if (agentInput.trim() !== "") {
     activeChips.push({
       key: "agent",
       label: (
         <>
-          Agent <strong>{agent.trim()}</strong>
+          Agent <strong>{agentInput.trim()}</strong>
         </>
       ),
-      clear: () => {
-        setAgent("");
-        setPage(0);
-      },
+      clear: clearAgent,
     });
   }
 
@@ -194,14 +249,7 @@ export function Tasks() {
               {query.isPending ? "…" : `${formatNumber(total)} task${total === 1 ? "" : "s"}`}
             </span>
           </DetailTag>
-          <TimeRangePicker
-            value={range}
-            onChange={(next) => {
-              setRange(next);
-              setPage(0);
-            }}
-            idPrefix="tasks-range"
-          />
+          <TimeRangePicker value={range} onChange={setRange} idPrefix="tasks-range" />
         </div>
       </header>
 
@@ -215,11 +263,8 @@ export function Tasks() {
             id="task-search"
             type="search"
             placeholder="Search task ID…"
-            value={taskId}
-            onChange={(event) => {
-              setTaskId(event.target.value);
-              setPage(0);
-            }}
+            value={taskIdInput}
+            onChange={(event) => setTaskIdInput(event.target.value)}
           />
           </div>
         </div>
@@ -228,10 +273,7 @@ export function Tasks() {
           <select
             id="task-status"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as TaskStatus | "");
-              setPage(0);
-            }}
+            onChange={(event) => setStatus(event.target.value as TaskStatus | "")}
           >
             {STATUS_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -246,11 +288,8 @@ export function Tasks() {
             id="task-agent"
             type="search"
             placeholder="Agent name"
-            value={agent}
-            onChange={(event) => {
-              setAgent(event.target.value);
-              setPage(0);
-            }}
+            value={agentInput}
+            onChange={(event) => setAgentInput(event.target.value)}
           />
         </div>
         {activeChips.length > 0 ? (
@@ -271,10 +310,14 @@ export function Tasks() {
               type="button"
               className="button-link button"
               onClick={() => {
-                setTaskId("");
-                setStatus("");
-                setAgent("");
-                setPage(0);
+                setTaskIdInput("");
+                setAgentInput("");
+                update((next) => {
+                  next.delete("task_id");
+                  next.delete("agent");
+                  next.delete("status");
+                  next.delete("page");
+                });
               }}
             >
               Clear all
@@ -294,7 +337,7 @@ export function Tasks() {
           <div className="p-5">
             <DetailHeader title="Task activity" subtitle="Select a task to inspect its trace and outcome">
               <DetailTag>
-                {formatNumber(total)} task{total === 1 ? "" : "s"} · page {page + 1} of {pageCount}
+                {formatNumber(total)} task{total === 1 ? "" : "s"} · page {shownPage + 1} of {pageCount}
               </DetailTag>
             </DetailHeader>
           </div>
@@ -311,21 +354,21 @@ export function Tasks() {
             />
             <div className="pagination flex-wrap border-t border-border px-5 py-4">
               <span className="mono" aria-live="polite">
-                Page {page + 1} of {pageCount}
+                Page {shownPage + 1} of {pageCount}
               </span>
               <button
                 type="button"
                 className="button"
-                disabled={page === 0}
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
+                disabled={shownPage === 0}
+                onClick={() => setPage(Math.max(0, shownPage - 1))}
               >
                 Previous
               </button>
               <button
                 type="button"
                 className="button"
-                disabled={page + 1 >= pageCount}
-                onClick={() => setPage((current) => current + 1)}
+                disabled={shownPage + 1 >= pageCount}
+                onClick={() => setPage(shownPage + 1)}
               >
                 Next
               </button>

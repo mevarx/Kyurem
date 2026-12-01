@@ -239,6 +239,68 @@ func TestClientCancellationDoesNotRetryOrOpenCircuit(t *testing.T) {
 	}
 }
 
+func TestHalfOpenProbeIsReleasedOnCancellationAndBodyReplayFailure(t *testing.T) {
+	newOpenManager := func(t *testing.T) *resilience.Manager {
+		t.Helper()
+		m := resilience.New(config.FailureHandling{
+			MaxAttempts:    2,
+			RetryBudget:    config.RetryBudget{MaxRetries: 4, Window: config.Duration(time.Minute)},
+			CircuitBreaker: config.CircuitBreaker{FailureThreshold: 1, OpenDuration: config.Duration(10 * time.Millisecond)},
+		})
+		_, probe := m.Begin("primary", "echo", false)
+		m.Complete("primary", probe, false)
+		time.Sleep(15 * time.Millisecond)
+		return m
+	}
+	assertProbeAvailable := func(t *testing.T, m *resilience.Manager) {
+		t.Helper()
+		allowed, probe := m.Begin("primary", "echo", false)
+		if !allowed || !probe {
+			t.Fatal("half-open probe permit was leaked")
+		}
+	}
+
+	t.Run("client cancellation", func(t *testing.T) {
+		m := newOpenManager(t)
+		req := requestWithPlan(t, http.MethodGet, "", attemptPlan{
+			agent: "echo", retryable: true,
+			targets: []attemptTarget{{key: "primary", url: mustURL(t, "http://primary")}},
+		})
+		ctx, cancel := context.WithCancel(req.Context())
+		transport := &failureTransport{manager: m, base: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			cancel()
+			return nil, req.Context().Err()
+		})}
+		if _, err := transport.RoundTrip(req.WithContext(ctx)); err != context.Canceled {
+			t.Fatalf("error=%v, want context canceled", err)
+		}
+		assertProbeAvailable(t, m)
+	})
+
+	t.Run("body replay failure", func(t *testing.T) {
+		m := newOpenManager(t)
+		// The first target fails with a retryable status; the retry then probes
+		// the half-open upstream, and rebuilding the body fails.
+		req := requestWithPlan(t, http.MethodPost, "payload", attemptPlan{
+			agent: "echo", retryable: true,
+			targets: []attemptTarget{{key: "backup", url: mustURL(t, "http://backup")}, {key: "primary", url: mustURL(t, "http://primary")}},
+		})
+		req.GetBody = func() (io.ReadCloser, error) { return nil, fmt.Errorf("replay unavailable") }
+		transport := &failureTransport{manager: m, base: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return testResponse(req, http.StatusServiceUnavailable, "retry"), nil
+		})}
+		resp, err := transport.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("status=%d, want the last upstream response when replay fails", resp.StatusCode)
+		}
+		assertProbeAvailable(t, m)
+	})
+}
+
 func TestPrepareRetryRequiresKeyAndBoundsBody(t *testing.T) {
 	req := requestWithPlan(t, http.MethodPost, "body", attemptPlan{})
 	req.GetBody = nil

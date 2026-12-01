@@ -189,6 +189,13 @@ func memoryCloneRecord(rec telemetry.SpanRecord) telemetry.SpanRecord {
 	out := rec
 	out.Attributes = memoryCloneAttrs(rec.Attributes)
 	out.ResourceAttributes = memoryCloneAttrs(rec.ResourceAttributes)
+	if rec.Events != nil {
+		out.Events = make([]telemetry.SpanEvent, len(rec.Events))
+		for i, ev := range rec.Events {
+			ev.Attributes = memoryCloneAttrs(ev.Attributes)
+			out.Events[i] = ev
+		}
+	}
 	return out
 }
 

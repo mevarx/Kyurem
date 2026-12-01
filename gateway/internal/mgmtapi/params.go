@@ -2,6 +2,7 @@ package mgmtapi
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -108,20 +109,25 @@ func parseRelativeDuration(raw string) (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%q is not a duration", raw)
 	}
+	var unit time.Duration
 	switch strings.TrimSpace(s[i:]) {
 	case "s":
-		return time.Duration(n) * time.Second, nil
+		unit = time.Second
 	case "m":
-		return time.Duration(n) * time.Minute, nil
+		unit = time.Minute
 	case "h":
-		return time.Duration(n) * time.Hour, nil
+		unit = time.Hour
 	case "d":
-		return time.Duration(n) * 24 * time.Hour, nil
+		unit = 24 * time.Hour
 	case "w":
-		return time.Duration(n) * 7 * 24 * time.Hour, nil
+		unit = 7 * 24 * time.Hour
 	default:
 		return 0, fmt.Errorf("%q is not a duration", raw)
 	}
+	if n < 0 || int64(n) > math.MaxInt64/int64(unit) {
+		return 0, fmt.Errorf("%q is too large", raw)
+	}
+	return time.Duration(n) * unit, nil
 }
 
 // parseInt parses an integer parameter, falling back to def when the
@@ -140,7 +146,14 @@ func parseInt(raw string, def int) (int, error) {
 
 // parseFloat parses a float parameter.
 func parseFloat(raw string) (float64, error) {
-	return strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil {
+		return 0, err
+	}
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, fmt.Errorf("%q is not a finite non-negative number", raw)
+	}
+	return v, nil
 }
 
 // clampLimit keeps the page size inside the documented bounds. Out-of-range

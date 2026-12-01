@@ -90,6 +90,35 @@ func (m *Manager) Begin(upstream, agent string, retry bool) (allowed, probe bool
 	return true, probe
 }
 
+// Release gives back a half-open probe permit without recording a verdict. Use
+// it when an admitted attempt ends for a reason that says nothing about the
+// upstream, such as client cancellation or a failure to rebuild the request body.
+func (m *Manager) Release(upstream string, probe bool) {
+	if !probe {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if b := m.breakers[upstream]; b != nil {
+		b.probeInFlight = false
+	}
+}
+
+// BreakerState reports the breaker state for an upstream as "closed", "open"
+// or "half_open". Upstreams that have not served traffic report "closed".
+func (m *Manager) BreakerState(upstream string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b := m.breakers[upstream]
+	if b == nil || b.openUntil.IsZero() {
+		return "closed"
+	}
+	if time.Now().Before(b.openUntil) && !b.probeInFlight {
+		return "open"
+	}
+	return "half_open"
+}
+
 func (m *Manager) Complete(upstream string, probe, success bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
