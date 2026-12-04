@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useState, useSyncExternalStore } from 'react';
+import { Fragment, Suspense, lazy, memo, useCallback, useState, useSyncExternalStore } from 'react';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
@@ -12,13 +12,14 @@ import { Badge, Panel, Resource, State } from './components';
 import { count, date, duration, taskHref } from './format';
 
 const AgentFlow = lazy(() => import('./AgentFlow').then(module => ({ default: module.AgentFlow })));
-const TrafficChart = lazy(() => import('./TrafficChart').then(module => ({ default: module.TrafficChart })));
+const TrafficChart = memo(lazy(() => import('./TrafficChart').then(module => ({ default: module.TrafficChart }))));
 const outcomes: ReadonlyArray<readonly [Outcome, string]> = [
   ['', 'All requests'],
   ['failed', 'Failed'],
   ['succeeded', 'Succeeded'],
 ];
 
+const emptyRoutes: AgentMapProps['routes'] = [];
 const phoneQuery = '(max-width: 600px)';
 function subscribeToPhoneSize(listener: () => void) {
   const media = matchMedia(phoneQuery);
@@ -27,7 +28,7 @@ function subscribeToPhoneSize(listener: () => void) {
 }
 const isPhone = () => matchMedia(phoneQuery).matches;
 
-function RouteMap({ routes, resource, selected, onSelect, refresh, theme }: AgentMapProps & {
+const RouteMap = memo(function RouteMap({ routes, resource, selected, onSelect, refresh, theme }: AgentMapProps & {
   resource: ResourceState<AgentsResponse>;
   refresh: () => void;
   theme: 'light' | 'dark';
@@ -42,14 +43,14 @@ function RouteMap({ routes, resource, selected, onSelect, refresh, theme }: Agen
             <AgentFlow routes={routes} selected={selected} onSelect={onSelect} theme={theme} />
           </Suspense>
       ) : <State title="No agent routes registered" message="Configure an upstream agent in Kyurem to see it here." />}</Resource>
-      <div className="map-footer">
+      {!resource.pending && <div className="map-footer">
         <span><i /> Observed traffic</span>
         <span><i className="idle-wire" /> No traffic in window</span>
         {selected && <button className="text-button" onClick={() => onSelect('')}>Clear agent filter</button>}
-      </div>
+      </div>}
     </Panel>
   );
-}
+});
 
 function TraceSummary({ value }: { value: TaskDetail }) {
   const { task, spans = [], events = [], root_cause: cause } = value;
@@ -157,15 +158,19 @@ export function Overview({ context, theme }: { context: DashboardContext; theme:
   const [filter, setFilter] = useState<Outcome>('');
   const [agent, setAgent] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const selectAgent = useCallback((name: string) => {
+    setAgent(current => name === current ? '' : name);
+    setSelected(null);
+  }, []);
   const routeData = useResource('overview-agents', context.key, signal => read('agents', { from: context.range }, signal));
   const summary = useResource('overview-traffic', context.key, signal => read('overview', { from: context.range }, signal));
   const list = useResource('overview-tasks', JSON.stringify([context.key, filter, agent]), signal => read('tasks', {
     from: context.range, limit: 8, status: filter, agent,
   }, signal));
   return (
-    <div className="page-stack overview">
-      <RouteMap routes={routeData.data?.items || []} resource={routeData} selected={agent} refresh={context.refresh} theme={theme}
-        onSelect={name => { setAgent(name === agent ? '' : name); setSelected(null); }} />
+    <div className="page-stack overview" data-routes-pending={routeData.pending} data-requests-pending={list.pending}>
+      <RouteMap routes={routeData.data?.items ?? emptyRoutes} resource={routeData} selected={agent} refresh={context.refresh} theme={theme}
+        onSelect={selectAgent} />
       <RequestLedger list={list} selected={selected} agent={agent} filter={filter} context={context}
         onFilter={value => { setFilter(value); setSelected(null); }}
         onSelect={id => setSelected(current => current === id ? null : id)} />

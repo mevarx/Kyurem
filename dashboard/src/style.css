@@ -309,6 +309,8 @@ td .date, td > code { color: var(--muted); }
   .top-actions .segment { padding-inline: 7px; }
   .top-actions .refresh { min-width: 35px; min-height: 36px; }
   .overview { gap: 12px; }
+  .overview[data-routes-pending=true] > .ledger, .overview[data-routes-pending=true] > .overview-traffic,
+  .overview[data-requests-pending=true] > .overview-traffic { visibility: hidden; }
   .flow-canvas { display: none; }
   .mobile-agent-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 12px; padding: 9px; border: 1px solid var(--line-light); border-radius: 10px; background: var(--map-bg); }
   .mobile-agent-map ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 1px solid var(--edge); }

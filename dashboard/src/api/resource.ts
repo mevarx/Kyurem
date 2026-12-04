@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { apiFetch, ApiError, type QueryParams } from './client';
 import type {
   AgentsResponse, CostReport, DecisionPage, Graph, IntegrationsResponse, Overview,
@@ -50,5 +51,6 @@ export function useResource<Data>(
     retry: false,
     refetchOnWindowFocus: false,
   });
-  return { data: query.data, error: query.error, pending: query.isPending };
+  const { data, error, isPending } = query;
+  return useMemo(() => ({ data, error, pending: isPending }), [data, error, isPending]);
 }
