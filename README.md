@@ -4,7 +4,7 @@ Kyurem is a self-hosted gateway for [A2A 1.0](https://a2a-protocol.org). It rout
 
 [Download Kyurem](https://github.com/mevarx/Kyurem/releases/latest) · [Configuration](docs/configuration.md) · [Deployment](docs/deployment.md) · [Release notes](docs/releases/v0.3.1.md)
 
-![Kyurem task detail showing retry and failover events](docs/images/dashboard.png)
+![Kyurem dashboard with the agent route map, traffic chart and request log](docs/images/dashboard.png)
 
 ## Run the demo
 
